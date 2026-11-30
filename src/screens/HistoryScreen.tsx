@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
+import { CategoryIcon, TransferIcon } from '../components/CategoryIcon';
 import { db } from '../db/database';
 import {
   deleteTransaction,
@@ -113,7 +114,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
   return (
     <section className="space-y-4">
       <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Riwayat</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Riwayat</h1>
         {hasActiveFilter && (
           <button
             type="button"
@@ -124,25 +125,37 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
               setStartDate('');
               setEndDate('');
             }}
-            className="min-h-[44px] px-2 text-xs font-medium text-[var(--accent)]"
+            className="min-h-[44px] px-2 text-xs font-semibold text-[var(--accent)]"
           >
             Reset filter
           </button>
         )}
       </header>
 
-      <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
-        <div>
+      <div className="card-surface space-y-2.5 rounded-2xl p-3">
+        <div className="relative">
           <label htmlFor="history-search" className="sr-only">
             Cari catatan atau kategori
           </label>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+          >
+            <path d="m21 21-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z" />
+          </svg>
           <input
             id="history-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari catatan atau kategori..."
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+            placeholder="Cari transaksi"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-sm"
           />
         </div>
 
@@ -160,7 +173,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
               <option value="">Semua kategori</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.icon} {c.name}
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -217,13 +230,13 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
       {lastDeleted && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-sm"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2 text-sm"
         >
-          <span>Transaksi dihapus.</span>
+          <span className="font-medium">Transaksi dihapus</span>
           <button
             type="button"
             onClick={() => void handleUndoDelete()}
-            className="min-h-[44px] rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-text)]"
+            className="pressable min-h-[44px] rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-text)]"
           >
             Batalkan
           </button>
@@ -231,9 +244,12 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
       )}
 
       {groups.length === 0 ? (
-        <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-muted)]">
-          Tidak ada transaksi yang cocok.
-        </p>
+        <div className="card-surface rounded-2xl p-5 text-center">
+          <p className="text-sm font-medium text-[var(--text)]">Tidak ada transaksi yang cocok</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            Coba ubah filter atau catat transaksi baru.
+          </p>
+        </div>
       ) : (
         <div className="space-y-4">
           {groups.map((group) => (
@@ -242,7 +258,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
                 <h2 className="font-semibold text-[var(--text)]">
                   {formatDayLabel(group.date, today)}
                 </h2>
-                <div className="tabular-nums flex items-center gap-2">
+                <div className="tabular-nums flex items-center gap-2 font-medium">
                   {group.totalIncome > 0 && (
                     <span className="text-[var(--income)]">
                       {formatRupiah(group.totalIncome, { signed: true })}
@@ -265,7 +281,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
                   const title =
                     tx.type === 'transfer'
                       ? `Transfer ${wallet?.name ?? ''} → ${toWallet?.name ?? ''}`
-                      : `${cat?.icon ?? '🏷️'} ${cat?.name ?? 'Kategori'}`;
+                      : (cat?.name ?? 'Kategori');
 
                   const amountText =
                     tx.type === 'income'
@@ -282,29 +298,35 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
                         : 'text-[var(--text)]';
 
                   return (
-                    <li
-                      key={tx.id}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-medium">{title}</p>
-                          <p className="text-xs text-[var(--text-muted)]">
-                            {wallet?.name ?? 'Dompet'}
-                            {tx.note ? ` · ${tx.note}` : ''}
-                          </p>
+                    <li key={tx.id} className="card-surface rounded-2xl px-3.5 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--text)]">
+                            {tx.type === 'transfer' ? (
+                              <TransferIcon />
+                            ) : (
+                              <CategoryIcon icon={cat?.icon ?? '🏷️'} />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">{title}</p>
+                            <p className="truncate text-xs text-[var(--text-muted)]">
+                              {wallet?.name ?? 'Dompet'}
+                              {tx.note ? ` · ${tx.note}` : ''}
+                            </p>
+                          </div>
                         </div>
-                        <span className={`tabular-nums text-sm font-semibold ${amountClass}`}>
+                        <span className={`tabular-nums shrink-0 text-sm font-semibold ${amountClass}`}>
                           {amountText}
                         </span>
                       </div>
 
-                      <div className="mt-2 flex justify-end gap-2 border-t border-[var(--border)] pt-2">
+                      <div className="mt-2.5 flex justify-end gap-2 border-t border-[var(--border)] pt-2">
                         <button
                           type="button"
                           onClick={() => startEdit(tx)}
                           aria-label={`Ubah transaksi ${tx.note || title}`}
-                          className="min-h-[44px] rounded-lg border border-[var(--border)] px-3 text-xs font-medium"
+                          className="pressable min-h-[44px] rounded-xl border border-[var(--border)] px-3 text-xs font-medium hover:border-[var(--border-strong)]"
                         >
                           Ubah
                         </button>
@@ -312,7 +334,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
                           type="button"
                           onClick={() => void handleDelete(tx)}
                           aria-label={`Hapus transaksi ${tx.note || title}`}
-                          className="min-h-[44px] rounded-lg border border-[var(--border)] px-3 text-xs font-medium text-[var(--danger)]"
+                          className="pressable min-h-[44px] rounded-xl border border-[var(--border)] px-3 text-xs font-medium text-[var(--danger)] hover:border-[var(--danger)]"
                         >
                           Hapus
                         </button>
@@ -331,11 +353,14 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Ubah Transaksi"
-          className="fixed inset-0 z-30 flex items-end justify-center bg-black/40"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingTx(null);
+          }}
+          className="backdrop-enter fixed inset-0 z-30 flex items-end justify-center bg-black/40"
         >
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-md space-y-3 rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto"
+            className="sheet-enter w-full max-w-md space-y-3 rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Ubah Transaksi</h2>
@@ -375,7 +400,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
                 >
                   {editCategories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.icon} {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -459,6 +484,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
               <input
                 id="edit-note"
                 type="text"
+                maxLength={160}
                 value={editNote}
                 onChange={(e) => setEditNote(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
@@ -473,7 +499,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
 
             <button
               type="submit"
-              className="min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
+              className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
             >
               Simpan Perubahan
             </button>

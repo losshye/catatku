@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { CategorySheet } from '../components/CategorySheet';
 import { Keypad } from '../components/Keypad';
 import { db } from '../db/database';
@@ -99,8 +100,8 @@ export function InputScreen({ onSaved }: InputScreenProps) {
   }
 
   return (
-    <section className="space-y-4">
-      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+    <section className="space-y-3.5">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
         {TX_TABS.map((tab) => (
           <button
             key={tab.key}
@@ -111,9 +112,9 @@ export function InputScreen({ onSaved }: InputScreenProps) {
               setError(null);
             }}
             aria-pressed={txType === tab.key}
-            className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors duration-150 ease-out ${
+            className={`pressable min-h-[44px] rounded-xl text-xs font-semibold ${
               txType === tab.key
-                ? 'bg-[var(--surface)] text-[var(--text)] font-semibold'
+                ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
                 : 'text-[var(--text-muted)]'
             }`}
           >
@@ -122,22 +123,39 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4 text-right">
-        <p className="text-xs text-[var(--text-muted)]">
-          {txType === 'expense' ? 'Pengeluaran' : txType === 'income' ? 'Pemasukan' : 'Transfer'}
-        </p>
+      <div className="card-surface rounded-2xl px-4 py-3.5">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            {txType === 'expense' ? 'Pengeluaran' : txType === 'income' ? 'Pemasukan' : 'Transfer'}
+          </p>
+          {digits && (
+            <button
+              type="button"
+              onClick={() => setDigits('')}
+              className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <p
           data-testid="nominal-display"
-          className="tabular-nums mt-1 text-3xl font-bold tracking-tight"
+          className={`tabular-nums mt-1 text-right text-3xl font-semibold tracking-tight ${
+            txType === 'income'
+              ? 'text-[var(--income)]'
+              : txType === 'expense'
+                ? 'text-[var(--text)]'
+                : 'text-[var(--accent)]'
+          }`}
         >
           {formatRupiah(parsedAmount)}
         </p>
       </div>
 
       {txType !== 'transfer' && (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            <h2 className="text-sm font-medium text-[var(--text-secondary)]">
               Kategori
             </h2>
             <button
@@ -160,16 +178,14 @@ export function InputScreen({ onSaved }: InputScreenProps) {
                     setError(null);
                   }}
                   aria-pressed={active}
-                  className={`min-h-[44px] rounded-xl border px-2 py-2 text-xs font-medium transition-colors duration-150 ease-out ${
+                  className={`pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-medium ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)] font-semibold'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <span aria-hidden="true" className="mr-1">
-                    {cat.icon}
-                  </span>
-                  {cat.name}
+                  <CategoryIcon icon={cat.icon} className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{cat.name}</span>
                 </button>
               );
             })}
@@ -177,49 +193,66 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label htmlFor="input-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
-            {txType === 'transfer' ? 'Dompet asal' : 'Dompet'}
-          </label>
-          <select
-            id="input-wallet"
-            value={effectiveWalletId}
-            onChange={(e) => setSelectedWalletId(e.target.value)}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
-          >
-            {wallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {txType === 'transfer' ? (
+      <div className="card-surface rounded-2xl p-3 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="input-to-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
-              Dompet tujuan
+            <label htmlFor="input-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
+              {txType === 'transfer' ? 'Dompet asal' : 'Dompet'}
             </label>
             <select
-              id="input-to-wallet"
-              value={effectiveToWalletId}
-              onChange={(e) => setToWalletId(e.target.value)}
-              disabled={availableDestinationWallets.length === 0}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+              id="input-wallet"
+              value={effectiveWalletId}
+              onChange={(e) => setSelectedWalletId(e.target.value)}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
             >
-              {availableDestinationWallets.length === 0 ? (
-                <option value="">Tambah dompet lain dulu</option>
-              ) : (
-                availableDestinationWallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))
-              )}
+              {wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
             </select>
           </div>
-        ) : (
+
+          {txType === 'transfer' ? (
+            <div>
+              <label htmlFor="input-to-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
+                Dompet tujuan
+              </label>
+              <select
+                id="input-to-wallet"
+                value={effectiveToWalletId}
+                onChange={(e) => setToWalletId(e.target.value)}
+                disabled={availableDestinationWallets.length === 0}
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
+              >
+                {availableDestinationWallets.length === 0 ? (
+                  <option value="">Tambah dompet lain dulu</option>
+                ) : (
+                  availableDestinationWallets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
+                Tanggal
+              </label>
+              <input
+                id="input-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
+              />
+            </div>
+          )}
+        </div>
+
+        {txType === 'transfer' && (
           <div>
             <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
               Tanggal
@@ -229,52 +262,41 @@ export function InputScreen({ onSaved }: InputScreenProps) {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
             />
           </div>
         )}
-      </div>
 
-      {txType === 'transfer' && (
         <div>
-          <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
-            Tanggal
+          <label htmlFor="input-note" className="mb-1 block text-xs text-[var(--text-muted)]">
+            Catatan
           </label>
           <input
-            id="input-date"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+            id="input-note"
+            type="text"
+            maxLength={160}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Catatan (opsional)"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
           />
         </div>
-      )}
-
-      <div>
-        <label htmlFor="input-note" className="mb-1 block text-xs text-[var(--text-muted)]">
-          Catatan
-        </label>
-        <input
-          id="input-note"
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Opsional, misal makan siang"
-          className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
-        />
       </div>
 
       <Keypad value={digits} onChange={setDigits} />
 
       {error && (
-        <p role="alert" className="text-sm text-[var(--danger)]">
+        <p
+          role="alert"
+          className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+        >
           {error}
         </p>
       )}
       {feedback && (
         <p
           role="status"
-          className="rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-sm"
+          className="rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2.5 text-xs font-medium text-[var(--text)]"
         >
           {feedback}
         </p>
@@ -283,7 +305,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       <button
         type="button"
         onClick={() => void handleSave()}
-        className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] transition-transform duration-100 ease-out active:scale-[0.99]"
+        className="pressable min-h-[52px] w-full rounded-2xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
       >
         Simpan
       </button>

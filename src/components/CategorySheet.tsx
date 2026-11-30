@@ -5,6 +5,7 @@ import {
   setCategoryHidden,
 } from '../db/categories.repo';
 import type { Category } from '../domain/types';
+import { CategoryIcon } from './CategoryIcon';
 
 interface CategorySheetProps {
   open: boolean;
@@ -68,9 +69,15 @@ export function CategorySheet({ open, categories, onClose }: CategorySheetProps)
       role="dialog"
       aria-modal="true"
       aria-label="Kelola Kategori"
-      className="fixed inset-0 z-30 flex items-end justify-center bg-black/40"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          resetForm();
+          onClose();
+        }
+      }}
+      className="backdrop-enter fixed inset-0 z-30 flex items-end justify-center bg-black/40"
     >
-      <div className="w-full max-w-md rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto">
+      <div className="sheet-enter w-full max-w-md rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Kelola Kategori</h2>
           <button
@@ -93,8 +100,10 @@ export function CategorySheet({ open, categories, onClose }: CategorySheetProps)
                 cat.isHidden ? 'opacity-60' : ''
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true">{cat.icon}</span>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text)]">
+                  <CategoryIcon icon={cat.icon} />
+                </span>
                 <div>
                   <p className="text-sm font-medium">{cat.name}</p>
                   <p className="text-xs text-[var(--text-muted)]">
@@ -139,6 +148,7 @@ export function CategorySheet({ open, categories, onClose }: CategorySheetProps)
             <input
               id="category-name"
               type="text"
+              maxLength={40}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Kopi, Parkir, Bonus"
@@ -172,13 +182,13 @@ export function CategorySheet({ open, categories, onClose }: CategorySheetProps)
                       type="button"
                       onClick={() => setIcon(opt)}
                       aria-label={`Pilih ikon ${opt}`}
-                      className={`min-h-[44px] min-w-[44px] rounded-xl border text-base ${
+                      className={`pressable flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border ${
                         icon === opt
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                          : 'border-[var(--border)] bg-[var(--bg)]'
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)]'
                       }`}
                     >
-                      {opt}
+                      <CategoryIcon icon={opt} className="h-4 w-4" />
                     </button>
                   ))}
                 </div>

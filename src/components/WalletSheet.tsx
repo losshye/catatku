@@ -67,9 +67,15 @@ export function WalletSheet({ open, wallets, balances, onClose }: WalletSheetPro
       role="dialog"
       aria-modal="true"
       aria-label="Kelola Dompet"
-      className="fixed inset-0 z-30 flex items-end justify-center bg-black/40"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          resetForm();
+          onClose();
+        }
+      }}
+      className="backdrop-enter fixed inset-0 z-30 flex items-end justify-center bg-black/40"
     >
-      <div className="w-full max-w-md rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto">
+      <div className="sheet-enter w-full max-w-md rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 max-h-[85dvh] overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Kelola Dompet</h2>
           <button
@@ -125,6 +131,7 @@ export function WalletSheet({ open, wallets, balances, onClose }: WalletSheetPro
             <input
               id="wallet-name"
               type="text"
+              maxLength={60}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: BCA, GoPay"

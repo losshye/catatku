@@ -32,7 +32,7 @@ export function Keypad({ value, onChange }: KeypadProps) {
           type="button"
           onClick={() => handleKey(key)}
           aria-label={key === '⌫' ? 'Hapus digit' : key}
-          className="tabular-nums min-h-[52px] rounded-xl border border-[var(--border)] bg-[var(--surface)] text-lg font-semibold transition-transform duration-100 ease-out active:scale-[0.97]"
+          className="pressable tabular-nums min-h-[52px] rounded-xl border border-[var(--border)] bg-[var(--surface)] text-lg font-semibold active:bg-[var(--surface-muted)]"
         >
           {key}
         </button>

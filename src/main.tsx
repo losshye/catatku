@@ -4,19 +4,16 @@ import './index.css';
 import App from './App';
 import { seedInitialData } from './db/database';
 
-async function bootstrap() {
-  await seedInitialData();
-  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
-    navigator.storage.persist().catch(() => {
-      // Ignore storage persistence denial in unsupported browsers
-    });
-  }
+void seedInitialData();
 
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
+if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+  navigator.storage.persist().catch(() => {
+    // Ignore storage persistence denial in unsupported browsers
+  });
 }
 
-void bootstrap();
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

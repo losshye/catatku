@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import type { ScreenKey } from './domain/types';
-import { BudgetScreen } from './screens/BudgetScreen';
-import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { InputScreen } from './screens/InputScreen';
+
+const InputScreen = lazy(() =>
+  import('./screens/InputScreen').then((m) => ({ default: m.InputScreen })),
+);
+const BudgetScreen = lazy(() =>
+  import('./screens/BudgetScreen').then((m) => ({ default: m.BudgetScreen })),
+);
+const HistoryScreen = lazy(() =>
+  import('./screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
+);
 
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
@@ -28,10 +35,14 @@ export function App() {
         {screen === 'home' && (
           <HomeScreen onOpenCategoryHistory={handleOpenCategoryHistory} />
         )}
-        {screen === 'input' && <InputScreen />}
-        {screen === 'budget' && <BudgetScreen />}
-        {screen === 'history' && (
-          <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
+        {screen !== 'home' && (
+          <Suspense fallback={<p className="py-8 text-center text-sm text-[var(--text-muted)]">Memuat...</p>}>
+            {screen === 'input' && <InputScreen />}
+            {screen === 'budget' && <BudgetScreen />}
+            {screen === 'history' && (
+              <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
+            )}
+          </Suspense>
         )}
       </main>
       <BottomNav active={screen} onSelect={handleSelectScreen} />
