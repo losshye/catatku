@@ -2,9 +2,27 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { seedInitialData } from './db/database';
 
-void seedInitialData();
+void seedInitialData().catch(() => {
+  // Startup error handling is surfaced by App if IndexedDB is unavailable
+});
+
+if (typeof window !== 'undefined') {
+  const PRELOAD_RELOAD_KEY = 'catatku:preload-reloaded';
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      if (!window.sessionStorage.getItem(PRELOAD_RELOAD_KEY)) {
+        window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, '1');
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  });
+}
 
 if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
   navigator.storage.persist().catch(() => {
@@ -31,6 +49,8 @@ if (typeof document !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>,
 );

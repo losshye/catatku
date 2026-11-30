@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { PinLockScreen } from './components/PinLockScreen';
 import { loadPinRecord } from './db/security.repo';
@@ -11,46 +11,85 @@ import {
 } from './dev/worstCaseLedger';
 import type { PinRecord } from './domain/pin';
 import type { ScreenKey } from './domain/types';
+import { BudgetScreen } from './screens/BudgetScreen';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
-
-const InputScreen = lazy(() =>
-  import('./screens/InputScreen').then((m) => ({ default: m.InputScreen })),
-);
-const BudgetScreen = lazy(() =>
-  import('./screens/BudgetScreen').then((m) => ({ default: m.BudgetScreen })),
-);
-const HistoryScreen = lazy(() =>
-  import('./screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
-);
-const ReportScreen = lazy(() =>
-  import('./screens/ReportScreen').then((m) => ({ default: m.ReportScreen })),
-);
+import { InputScreen } from './screens/InputScreen';
+import { ReportScreen } from './screens/ReportScreen';
 
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
   const [historyCategoryFilter, setHistoryCategoryFilter] = useState<string>('');
   const [securityReady, setSecurityReady] = useState(false);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupAttempt, setStartupAttempt] = useState(0);
   const [pinRecord, setPinRecord] = useState<PinRecord | null>(null);
   const [vaultLocked, setVaultLocked] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadPinRecord(), hasEncryptedVault()]).then(([record, hasVault]) => {
-      if (!active) return;
-      const needsLock = record !== null || hasVault;
-      setPinRecord(record);
-      setVaultLocked(needsLock);
-      setUnlocked(!needsLock);
-      setSecurityReady(true);
-    });
+    setStartupError(null);
+    void Promise.all([loadPinRecord(), hasEncryptedVault()])
+      .then(([record, hasVault]) => {
+        if (!active) return;
+        const needsLock = record !== null || hasVault;
+        setPinRecord(record);
+        setVaultLocked(needsLock);
+        setUnlocked(!needsLock);
+        setSecurityReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStartupError('Gagal membuka penyimpanan lokal browser.');
+        setSecurityReady(true);
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [startupAttempt]);
 
   if (!securityReady) {
-    return <div className="min-h-dvh bg-[var(--bg)]" />;
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
+        Memuat Catatku...
+      </div>
+    );
+  }
+
+  if (startupError) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] px-4 text-[var(--text)]">
+        <div
+          role="alert"
+          className="card-elevated w-full max-w-sm space-y-4 rounded-2xl p-5 text-center"
+        >
+          <div className="space-y-1">
+            <h1 className="text-base font-semibold">Tidak bisa membuka data lokal</h1>
+            <p className="text-xs text-[var(--text-muted)]">{startupError}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSecurityReady(false);
+                setStartupAttempt((n) => n + 1);
+              }}
+              className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
+            >
+              Coba Lagi
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="pressable card-surface min-h-[44px] w-full rounded-xl px-4 text-sm font-medium text-[var(--text)]"
+            >
+              Muat Ulang
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (vaultLocked && !unlocked) {
@@ -85,16 +124,12 @@ export function App() {
         {screen === 'home' && (
           <HomeScreen onOpenCategoryHistory={handleOpenCategoryHistory} />
         )}
-        {screen !== 'home' && (
-          <Suspense fallback={<p className="py-8 text-center text-sm text-[var(--text-muted)]">Memuat...</p>}>
-            {screen === 'input' && <InputScreen />}
-            {screen === 'budget' && <BudgetScreen />}
-            {screen === 'history' && (
-              <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
-            )}
-            {screen === 'report' && <ReportScreen />}
-          </Suspense>
+        {screen === 'input' && <InputScreen />}
+        {screen === 'budget' && <BudgetScreen />}
+        {screen === 'history' && (
+          <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
         )}
+        {screen === 'report' && <ReportScreen />}
       </main>
       <BottomNav active={screen} onSelect={handleSelectScreen} />
       {import.meta.env.DEV && <DevDataToggle />}

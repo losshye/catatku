@@ -397,8 +397,8 @@ export async function disableVaultEncryption(database: CatatkuDB = db): Promise<
     const data = await readActiveVaultData(database);
     await restorePlaintextTables(data, database);
   }
-  await database.security.delete('vault');
   activeSessions.delete(database);
+  await database.security.delete('vault');
 }
 
 export async function readActiveVaultData(database: CatatkuDB = db): Promise<VaultData> {

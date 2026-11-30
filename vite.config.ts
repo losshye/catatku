@@ -5,6 +5,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'relax-csp-in-dev',
+      apply: 'serve',
+      transformIndexHtml(html) {
+        return html.replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i, '');
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({
