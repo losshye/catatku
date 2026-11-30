@@ -185,7 +185,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
       {budgetAlertMessage && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--warning)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--warning)]"
+          className="status-enter flex items-center justify-between gap-2 rounded-2xl border border-[var(--warning)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--warning)]"
         >
           <span>{budgetAlertMessage}</span>
           <button
@@ -201,7 +201,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
       {lastDeleted && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2 text-sm"
+          className="status-enter flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2 text-sm"
         >
           <span className="font-medium">Transaksi dihapus</span>
           <button

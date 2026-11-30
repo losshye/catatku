@@ -255,7 +255,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
           </div>
 
           {splitMode ? (
-            <div className="card-surface rounded-2xl p-3 space-y-2">
+            <div className="panel-enter card-surface rounded-2xl p-3 space-y-2">
               {splitRows.map((row, idx) => (
                 <div key={idx} className="flex items-center gap-2">
                   <select
@@ -505,7 +505,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       {feedback && (
         <p
           role="status"
-          className="rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2.5 text-xs font-medium text-[var(--text)]"
+          className="status-enter rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2.5 text-xs font-medium text-[var(--text)]"
         >
           {feedback}
         </p>

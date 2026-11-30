@@ -156,6 +156,28 @@ select {
   overscroll-behavior: contain;
 }
 
+.status-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.panel-enter {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 .pressable,
 button:not(:disabled) {
   user-select: none;
@@ -272,6 +294,19 @@ dialog.bottom-sheet[open]::backdrop {
   .pressable:not(:disabled):active,
   button:not(:disabled):active {
     transform: none;
+  }
+
+  .status-enter,
+  .panel-enter {
+    transform: none;
+    transition: opacity 120ms ease;
+  }
+
+  @starting-style {
+    .status-enter,
+    .panel-enter {
+      transform: none;
+    }
   }
 }
 

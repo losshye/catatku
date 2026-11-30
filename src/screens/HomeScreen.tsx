@@ -116,7 +116,7 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
       {recurringFeedback && (
         <p
           role="status"
-          className="rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent)]"
+          className="status-enter rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent)]"
         >
           {recurringFeedback}
         </p>
