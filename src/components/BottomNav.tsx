@@ -48,14 +48,14 @@ export function BottomNav({ active, onSelect }: BottomNavProps) {
               type="button"
               onClick={() => onSelect(item.key)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-[48px] select-none flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] leading-tight tracking-tight transition-[color,transform] duration-150 ease-out active:scale-[0.97] ${
+              className={`flex min-h-[48px] select-none flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] leading-tight tracking-tight transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
                 isActive
                   ? 'font-semibold text-[var(--accent)]'
                   : 'font-medium text-[var(--text-muted)]'
               }`}
             >
               <span
-                className={`flex items-center justify-center rounded-full px-3 py-1 transition-colors duration-150 ease-out ${
+                className={`flex items-center justify-center rounded-full px-3 py-1 transition-colors duration-150 ease-[var(--ease-out)] ${
                   isActive ? 'bg-[var(--accent-soft)]' : 'bg-transparent'
                 }`}
               >

@@ -259,7 +259,7 @@ export function BudgetScreen() {
 
                     <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                       <div
-                        className="h-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-200 ease-out"
+                        className="h-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-200 ease-[var(--ease-out)]"
                         style={{ transform: `scaleX(${percent / 100})` }}
                       />
                     </div>
@@ -428,7 +428,7 @@ export function BudgetScreen() {
                       className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]"
                     >
                       <div
-                        className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-out ${
+                        className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${
                           item.isCompleted ? 'bg-[var(--income)]' : 'bg-[var(--accent)]'
                         }`}
                         style={{ transform: `scaleX(${barScale})` }}
@@ -634,7 +634,7 @@ export function BudgetScreen() {
                   className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]"
                 >
                   <div
-                    className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-out ${barColor}`}
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-200 ease-[var(--ease-out)] ${barColor}`}
                     style={{ transform: `scaleX(${barScale})` }}
                   />
                 </div>
