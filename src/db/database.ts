@@ -4,6 +4,7 @@ import type {
   Category,
   RecurringRule,
   SavingsGoal,
+  SecurityEntry,
   Transaction,
   Wallet,
 } from '../domain/types';
@@ -29,6 +30,7 @@ export class CatatkuDB extends Dexie {
   budgets!: Table<Budget, string>;
   recurring!: Table<RecurringRule, string>;
   savingsGoals!: Table<SavingsGoal, string>;
+  security!: Table<SecurityEntry, string>;
 
   constructor(name = 'catatku-db') {
     super(name);
@@ -52,6 +54,15 @@ export class CatatkuDB extends Dexie {
       budgets: 'id, &[categoryId+month], month, categoryId',
       recurring: 'id, nextDate, isActive, createdAt',
       savingsGoals: 'id, targetDate, createdAt',
+    });
+    this.version(4).stores({
+      wallets: 'id, type, createdAt',
+      categories: 'id, type, isHidden, createdAt',
+      transactions: 'id, type, categoryId, walletId, toWalletId, date, createdAt',
+      budgets: 'id, &[categoryId+month], month, categoryId',
+      recurring: 'id, nextDate, isActive, createdAt',
+      savingsGoals: 'id, targetDate, createdAt',
+      security: 'id',
     });
   }
 }

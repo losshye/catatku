@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { getBiometricCredentialId, resetAllLocalData } from '../db/security.repo';
+import { useEffect, useState } from 'react';
+import { loadBiometricCredentialId, resetAllLocalData } from '../db/security.repo';
 import { verifyLocalBiometricCredential } from '../domain/biometric';
 import { type PinRecord, verifyPin } from '../domain/pin';
 
@@ -17,7 +17,17 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   const [isVerifying, setIsVerifying] = useState(false);
   const [confirmResetStep, setConfirmResetStep] = useState(0);
   const [shakeCount, setShakeCount] = useState(0);
-  const biometricId = getBiometricCredentialId();
+  const [biometricId, setBiometricId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadBiometricCredentialId().then((id) => {
+      if (active) setBiometricId(id);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleBiometricUnlock() {
     if (!biometricId || isVerifying) return;

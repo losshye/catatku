@@ -3,8 +3,8 @@ import { restoreBackupSnapshot } from '../db/backup.repo';
 import type { LedgerSnapshot } from '../db/ledger';
 import { createRecurringRule, deleteRecurringRule } from '../db/recurring.repo';
 import {
-  getBiometricCredentialId,
-  getPinRecord,
+  loadBiometricCredentialId,
+  loadPinRecord,
   removeBiometricCredentialId,
   removePin,
   saveBiometricCredentialId,
@@ -60,17 +60,22 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
-  const [hasPin, setHasPin] = useState<boolean>(() => getPinRecord() !== null);
+  const [hasPin, setHasPin] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [hasBiometric, setHasBiometric] = useState<boolean>(
-    () => getBiometricCredentialId() !== null,
-  );
+  const [hasBiometric, setHasBiometric] = useState(false);
   const [pinMode, setPinMode] = useState<'idle' | 'set' | 'disable'>('idle');
 
   useEffect(() => {
     let active = true;
-    void isBiometricSupported().then((ok) => {
-      if (active) setBiometricAvailable(ok);
+    void Promise.all([
+      loadPinRecord(),
+      isBiometricSupported(),
+      loadBiometricCredentialId(),
+    ]).then(([pinRec, bioOk, bioId]) => {
+      if (!active) return;
+      setHasPin(pinRec !== null);
+      setBiometricAvailable(bioOk);
+      setHasBiometric(bioId !== null);
     });
     return () => {
       active = false;
@@ -181,7 +186,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     setErrorMessage(null);
     setPinError(null);
 
-    const existing = getPinRecord();
+    const existing = await loadPinRecord();
     if (existing) {
       if (!/^\d{6}$/.test(currentPinInput)) {
         setPinError(`PIN saat ini kurang panjang (${currentPinInput.length}/6 digit).`);
@@ -197,7 +202,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     }
 
     if (pinMode === 'disable') {
-      removePin();
+      await removePin();
       setHasPin(false);
       setHasBiometric(false);
       setPinMode('idle');
@@ -240,14 +245,14 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     setStatusMessage(null);
     setErrorMessage(null);
     if (hasBiometric) {
-      removeBiometricCredentialId();
+      await removeBiometricCredentialId();
       setHasBiometric(false);
       setStatusMessage('Buka kunci biometrik dinonaktifkan.');
       return;
     }
     try {
       const credId = await registerLocalBiometricCredential();
-      saveBiometricCredentialId(credId);
+      await saveBiometricCredentialId(credId);
       setHasBiometric(true);
       setStatusMessage('Biometrik perangkat (WebAuthn) aktif sebagai pelengkap PIN.');
     } catch (err) {

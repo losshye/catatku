@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { PinLockScreen } from './components/PinLockScreen';
-import { getPinRecord } from './db/security.repo';
+import { loadPinRecord } from './db/security.repo';
 import type { PinRecord } from './domain/pin';
 import type { ScreenKey } from './domain/types';
 import { HomeScreen } from './screens/HomeScreen';
@@ -22,8 +22,26 @@ const ReportScreen = lazy(() =>
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
   const [historyCategoryFilter, setHistoryCategoryFilter] = useState<string>('');
-  const [pinRecord, setPinRecord] = useState<PinRecord | null>(() => getPinRecord());
-  const [unlocked, setUnlocked] = useState<boolean>(() => getPinRecord() === null);
+  const [securityReady, setSecurityReady] = useState(false);
+  const [pinRecord, setPinRecord] = useState<PinRecord | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadPinRecord().then((record) => {
+      if (!active) return;
+      setPinRecord(record);
+      setUnlocked(record === null);
+      setSecurityReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!securityReady) {
+    return <div className="min-h-dvh bg-[var(--bg)]" />;
+  }
 
   if (pinRecord && !unlocked) {
     return (

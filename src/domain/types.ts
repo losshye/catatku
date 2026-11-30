@@ -66,4 +66,10 @@ export interface SavingsGoal {
   createdAt: number;
 }
 
+export interface SecurityEntry {
+  id: 'pin' | 'biometric';
+  payload: string;
+  updatedAt: number;
+}
+
 export type ScreenKey = 'home' | 'input' | 'budget' | 'history' | 'report';
