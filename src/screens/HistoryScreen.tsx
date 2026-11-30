@@ -106,6 +106,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
           <input
             id="history-search"
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari transaksi"

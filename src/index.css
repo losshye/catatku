@@ -206,14 +206,14 @@ dialog::backdrop {
 dialog.bottom-sheet {
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
-  transition-duration: 220ms;
+  transition-duration: 280ms;
   transition-timing-function: var(--ease-drawer);
   transition-behavior: allow-discrete;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   dialog.bottom-sheet {
-    transform: translateY(16px);
+    transform: translateY(100%);
   }
 }
 
@@ -234,7 +234,7 @@ dialog.bottom-sheet[open] {
 
   @starting-style {
     dialog.bottom-sheet[open] {
-      transform: translateY(16px);
+      transform: translateY(100%);
     }
   }
 }

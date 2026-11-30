@@ -107,8 +107,12 @@ export function BottomSheet({ open, title, onClose, children }: BottomSheetProps
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className="bottom-sheet m-0 mt-auto mx-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 text-[var(--text)]"
+      className="bottom-sheet m-0 mt-auto mx-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] px-4 pt-2.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[var(--text)]"
     >
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--border-strong)]"
+      />
       <div className="mb-4 flex items-center justify-between">
         <h1 id={titleId} className="text-lg font-semibold">
           {title}
