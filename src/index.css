@@ -149,3 +149,28 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  nav,
+  [role="dialog"],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .card-surface {
+    box-shadow: none !important;
+    border-color: #d4d4d4 !important;
+    break-inside: avoid;
+  }
+}

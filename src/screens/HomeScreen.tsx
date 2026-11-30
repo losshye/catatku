@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { WalletIcon } from '../components/CategoryIcon';
+import { SettingsSheet } from '../components/SettingsSheet';
 import { TransactionRow } from '../components/TransactionRow';
 import { WalletSheet } from '../components/WalletSheet';
 import { deriveHomeReadModel } from '../db/ledger';
@@ -16,6 +17,7 @@ interface HomeScreenProps {
 export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
   const today = toLocalDateString();
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
+  const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
 
   const snapshot = useLedgerSnapshot();
   const { currentMonth, summary, budgetProgress, totalRemainingBudget, recentFive } =
@@ -23,15 +25,24 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold tracking-tight text-[var(--accent)]">Catatku</span>
-        <button
-          type="button"
-          onClick={() => setWalletSheetOpen(true)}
-          className="pressable card-surface min-h-[44px] rounded-xl px-3.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)]"
-        >
-          Kelola Dompet
-        </button>
+        <div className="no-print flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setWalletSheetOpen(true)}
+            className="pressable card-surface min-h-[44px] rounded-xl px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)]"
+          >
+            Kelola Dompet
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsSheetOpen(true)}
+            className="pressable card-surface min-h-[44px] rounded-xl px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)]"
+          >
+            Pengaturan
+          </button>
+        </div>
       </div>
 
       <header className="card-surface rounded-2xl p-5 space-y-4">
@@ -141,6 +152,12 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
         wallets={snapshot.wallets}
         balances={snapshot.balances}
         onClose={() => setWalletSheetOpen(false)}
+      />
+
+      <SettingsSheet
+        open={settingsSheetOpen}
+        snapshot={snapshot}
+        onClose={() => setSettingsSheetOpen(false)}
       />
     </section>
   );
