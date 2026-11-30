@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CategorySheet } from '../components/CategorySheet';
 import { Keypad } from '../components/Keypad';
+import { ReceiptScanSheet } from '../components/ReceiptScanSheet';
 import {
   addTransaction,
   formatBudgetAlertMessage,
@@ -36,6 +37,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+  const [receiptSheetOpen, setReceiptSheetOpen] = useState(false);
 
   const effectiveWalletId =
     wallets.some((w) => w.id === selectedWalletId) ? selectedWalletId : (wallets[0]?.id ?? '');
@@ -108,19 +110,30 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       </div>
 
       <div className="card-surface rounded-2xl px-4 py-3.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-medium text-[var(--text-muted)]">
             {txType === 'expense' ? 'Pengeluaran' : txType === 'income' ? 'Pemasukan' : 'Transfer'}
           </p>
-          {digits && (
-            <button
-              type="button"
-              onClick={() => setDigits('')}
-              className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-            >
-              Reset
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {txType !== 'transfer' && (
+              <button
+                type="button"
+                onClick={() => setReceiptSheetOpen(true)}
+                className="rounded-lg bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
+              >
+                Scan struk
+              </button>
+            )}
+            {digits && (
+              <button
+                type="button"
+                onClick={() => setDigits('')}
+                className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
         <p
           data-testid="nominal-display"
@@ -296,6 +309,16 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         open={categorySheetOpen}
         categories={categories}
         onClose={() => setCategorySheetOpen(false)}
+      />
+
+      <ReceiptScanSheet
+        open={receiptSheetOpen}
+        onClose={() => setReceiptSheetOpen(false)}
+        onApply={(parsed) => {
+          if (parsed.amount) setDigits(String(parsed.amount));
+          if (parsed.date) setDate(parsed.date);
+          if (parsed.merchant) setNote(parsed.merchant);
+        }}
       />
     </section>
   );
