@@ -15,7 +15,7 @@ describe('F11 — PIN validation & PBKDF2-SHA256 hashing', () => {
     const rec2 = await hashPin('654321');
 
     expect(rec1.algorithm).toBe('PBKDF2-SHA256');
-    expect(rec1.iterations).toBe(100_000);
+    expect(rec1.iterations).toBe(600_000);
     expect(rec1.saltHex).toHaveLength(32); // 16 bytes
     expect(rec1.hashHex).toHaveLength(64); // 32 bytes SHA-256
     expect(rec1.saltHex).not.toBe(rec2.saltHex);

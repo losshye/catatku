@@ -67,7 +67,7 @@ export interface SavingsGoal {
 }
 
 export interface SecurityEntry {
-  id: 'pin' | 'biometric';
+  id: 'pin' | 'biometric' | 'vault' | 'lockout';
   payload: string;
   updatedAt: number;
 }

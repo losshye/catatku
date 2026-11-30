@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
-import { loadBiometricCredentialId, resetAllLocalData } from '../db/security.repo';
+import {
+  loadBiometricCredentialId,
+  loadPinLockout,
+  recordFailedPinAttempt,
+  resetAllLocalData,
+  verifyAndUnlockWithPin,
+} from '../db/security.repo';
 import { verifyLocalBiometricCredential } from '../domain/biometric';
-import { type PinRecord, verifyPin } from '../domain/pin';
+import type { PinRecord } from '../domain/pin';
 
 interface PinLockScreenProps {
-  record: PinRecord;
+  record: PinRecord | null;
   onUnlocked: () => void;
   onResetComplete: () => void;
 }
@@ -18,19 +24,40 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   const [confirmResetStep, setConfirmResetStep] = useState(0);
   const [shakeCount, setShakeCount] = useState(0);
   const [biometricId, setBiometricId] = useState<string | null>(null);
+  const [lockUntil, setLockUntil] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const lockoutRemainingSec = Math.max(0, Math.ceil((lockUntil - nowMs) / 1000));
+  const isLockedOut = lockoutRemainingSec > 0;
 
   useEffect(() => {
     let active = true;
-    void loadBiometricCredentialId().then((id) => {
-      if (active) setBiometricId(id);
+    void Promise.all([loadBiometricCredentialId(), loadPinLockout()]).then(([id, lockout]) => {
+      if (!active) return;
+      setBiometricId(id);
+      if (lockout.lockUntil > Date.now()) {
+        setLockUntil(lockout.lockUntil);
+      }
     });
     return () => {
       active = false;
     };
   }, []);
 
+  useEffect(() => {
+    if (lockUntil <= Date.now()) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= lockUntil) {
+        setLockUntil(0);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [lockUntil]);
+
   async function handleBiometricUnlock() {
-    if (!biometricId || isVerifying) return;
+    if (!biometricId || isVerifying || isLockedOut) return;
     setIsVerifying(true);
     setError(null);
     try {
@@ -47,7 +74,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   }
 
   async function handleDigit(ch: string) {
-    if (isVerifying || digits.length >= 6) return;
+    if (isVerifying || isLockedOut || digits.length >= 6) return;
     setError(null);
     const next = digits + ch;
     setDigits(next);
@@ -55,11 +82,18 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
     if (next.length === 6) {
       setIsVerifying(true);
       try {
-        const ok = await verifyPin(next, record);
+        const ok = await verifyAndUnlockWithPin(next, record);
         if (ok) {
           onUnlocked();
         } else {
-          setError('PIN salah. Silakan coba lagi.');
+          const lockout = await recordFailedPinAttempt();
+          setNowMs(Date.now());
+          if (lockout.lockUntil > Date.now()) {
+            setLockUntil(lockout.lockUntil);
+            setError('Terlalu banyak percobaan salah. Tunggu 30 detik.');
+          } else {
+            setError('PIN salah. Silakan coba lagi.');
+          }
           setShakeCount((c) => c + 1);
           setDigits('');
         }
@@ -70,13 +104,13 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   }
 
   function handleBackspace() {
-    if (isVerifying) return;
+    if (isVerifying || isLockedOut) return;
     setError(null);
     setDigits((prev) => prev.slice(0, -1));
   }
 
   function handleClear() {
-    if (isVerifying) return;
+    if (isVerifying || isLockedOut) return;
     setError(null);
     setDigits('');
   }
@@ -97,7 +131,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           <p className="text-xs font-semibold tracking-tight text-[var(--accent)]">Catatku</p>
           <h1 className="text-xl font-semibold">Masukkan PIN</h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Masukkan 6 digit PIN untuk membuka catatan keuanganmu.
+            Masukkan 6 digit PIN untuk membuka brankas catatan keuanganmu.
           </p>
         </div>
 
@@ -118,9 +152,11 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           ))}
         </div>
 
-        {error && (
+        {(error || isLockedOut) && (
           <p role="alert" className="text-xs font-medium text-[var(--danger)]">
-            {error}
+            {isLockedOut
+              ? `Terlalu banyak percobaan salah. Coba lagi dalam ${lockoutRemainingSec} detik.`
+              : error}
           </p>
         )}
 
@@ -129,7 +165,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
             <button
               key={key}
               type="button"
-              disabled={isVerifying}
+              disabled={isVerifying || isLockedOut}
               onClick={() => handleDigit(key)}
               className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
             >
@@ -138,7 +174,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           ))}
           <button
             type="button"
-            disabled={isVerifying}
+            disabled={isVerifying || isLockedOut}
             onClick={handleClear}
             className="pressable card-surface min-h-[56px] rounded-2xl text-xs font-medium text-[var(--text-muted)] disabled:opacity-50"
           >
@@ -146,7 +182,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           </button>
           <button
             type="button"
-            disabled={isVerifying}
+            disabled={isVerifying || isLockedOut}
             onClick={() => handleDigit('0')}
             className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
           >
@@ -154,7 +190,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           </button>
           <button
             type="button"
-            disabled={isVerifying}
+            disabled={isVerifying || isLockedOut}
             onClick={handleBackspace}
             aria-label="Hapus 1 digit"
             className="pressable card-surface min-h-[56px] rounded-2xl text-base font-medium text-[var(--text-muted)] disabled:opacity-50"
@@ -167,7 +203,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           {biometricId && (
             <button
               type="button"
-              disabled={isVerifying}
+              disabled={isVerifying || isLockedOut}
               onClick={() => void handleBiometricUnlock()}
               className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent)] disabled:opacity-50"
             >
@@ -185,8 +221,8 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           ) : (
             <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-left text-xs space-y-2">
               <p className="font-medium text-[var(--danger)]">
-                PIN tidak dapat dipulihkan karena disimpan secara lokal. Melanjutkan akan menghapus
-                seluruh transaksi, dompet, dan anggaran di perangkat ini.
+                Data terenkripsi tidak dapat dipulihkan tanpa PIN. Melanjutkan akan menghapus seluruh
+                transaksi, dompet, dan anggaran di perangkat ini.
               </p>
               <div className="flex gap-2">
                 <button

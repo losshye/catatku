@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { PinLockScreen } from './components/PinLockScreen';
 import { loadPinRecord } from './db/security.repo';
+import { hasEncryptedVault } from './db/vault';
 import type { PinRecord } from './domain/pin';
 import type { ScreenKey } from './domain/types';
 import { HomeScreen } from './screens/HomeScreen';
@@ -24,14 +25,17 @@ export function App() {
   const [historyCategoryFilter, setHistoryCategoryFilter] = useState<string>('');
   const [securityReady, setSecurityReady] = useState(false);
   const [pinRecord, setPinRecord] = useState<PinRecord | null>(null);
+  const [vaultLocked, setVaultLocked] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void loadPinRecord().then((record) => {
+    void Promise.all([loadPinRecord(), hasEncryptedVault()]).then(([record, hasVault]) => {
       if (!active) return;
+      const needsLock = record !== null || hasVault;
       setPinRecord(record);
-      setUnlocked(record === null);
+      setVaultLocked(needsLock);
+      setUnlocked(!needsLock);
       setSecurityReady(true);
     });
     return () => {
@@ -43,13 +47,14 @@ export function App() {
     return <div className="min-h-dvh bg-[var(--bg)]" />;
   }
 
-  if (pinRecord && !unlocked) {
+  if (vaultLocked && !unlocked) {
     return (
       <PinLockScreen
         record={pinRecord}
         onUnlocked={() => setUnlocked(true)}
         onResetComplete={() => {
           setPinRecord(null);
+          setVaultLocked(false);
           setUnlocked(true);
         }}
       />

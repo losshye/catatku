@@ -6,6 +6,7 @@ import {
 import type { RecurringRule, Transaction } from '../domain/types';
 import { type CatatkuDB, db } from './database';
 import { addTransaction, type BudgetAlert } from './transactions.repo';
+import { getActiveVaultKey, mutateActiveVaultData, readActiveVaultData } from './vault';
 
 export async function createRecurringRule(
   input: RecurringInput,
@@ -26,6 +27,13 @@ export async function createRecurringRule(
     createdAt: Date.now(),
   };
 
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      data.recurring.push(rule);
+      return rule;
+    });
+  }
+
   await database.recurring.add(rule);
   return rule;
 }
@@ -34,6 +42,12 @@ export async function deleteRecurringRule(
   id: string,
   database: CatatkuDB = db,
 ): Promise<void> {
+  if (getActiveVaultKey(database)) {
+    await mutateActiveVaultData(database, (data) => {
+      data.recurring = data.recurring.filter((r) => r.id !== id);
+    });
+    return;
+  }
   await database.recurring.delete(id);
 }
 
@@ -48,7 +62,9 @@ export async function recordDueRecurringRule(
   recordDate: string,
   database: CatatkuDB = db,
 ): Promise<RecordRecurringResult> {
-  const rule = await database.recurring.get(ruleId);
+  const rule = getActiveVaultKey(database)
+    ? (await readActiveVaultData(database)).recurring.find((r) => r.id === ruleId)
+    : await database.recurring.get(ruleId);
   if (!rule) {
     throw new Error('Aturan transaksi berulang tidak ditemukan');
   }
@@ -68,7 +84,15 @@ export async function recordDueRecurringRule(
 
   const nextDate = advanceNextDate(rule.nextDate, rule.frequency);
   const updatedRule: RecurringRule = { ...rule, nextDate };
-  await database.recurring.put(updatedRule);
+
+  if (getActiveVaultKey(database)) {
+    await mutateActiveVaultData(database, (data) => {
+      const idx = data.recurring.findIndex((r) => r.id === ruleId);
+      if (idx !== -1) data.recurring[idx] = updatedRule;
+    });
+  } else {
+    await database.recurring.put(updatedRule);
+  }
 
   return { transaction, rule: updatedRule, budgetAlert };
 }

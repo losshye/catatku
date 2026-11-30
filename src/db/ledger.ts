@@ -18,6 +18,7 @@ import type {
 } from '../domain/types';
 import { computeAllWalletBalances } from '../domain/wallet';
 import { type CatatkuDB, db } from './database';
+import { getActiveVaultKey, readActiveVaultData, readPlaintextTables } from './vault';
 
 export interface LedgerSnapshot {
   wallets: Wallet[];
@@ -39,14 +40,10 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
 }
 
 export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<LedgerSnapshot> {
-  const [wallets, categories, rawTransactions, budgets, recurring, savingsGoals] = await Promise.all([
-    database.wallets.orderBy('createdAt').toArray(),
-    database.categories.orderBy('createdAt').toArray(),
-    database.transactions.toArray(),
-    database.budgets.toArray(),
-    database.recurring.orderBy('createdAt').toArray(),
-    database.savingsGoals.orderBy('targetDate').toArray(),
-  ]);
+  const { wallets, categories, transactions: rawTransactions, budgets, recurring, savingsGoals } =
+    getActiveVaultKey(database)
+      ? await readActiveVaultData(database)
+      : await readPlaintextTables(database);
 
   const transactions = sortTransactionsNewestFirst(rawTransactions);
   const walletsById = new Map(wallets.map((w) => [w.id, w]));

@@ -1,6 +1,7 @@
 import { assertValidRupiah } from '../domain/money';
 import type { Wallet, WalletType } from '../domain/types';
 import { type CatatkuDB, db } from './database';
+import { getActiveVaultKey, mutateActiveVaultData } from './vault';
 
 export interface CreateWalletInput {
   name: string;
@@ -32,6 +33,13 @@ export async function createWallet(
     createdAt: Date.now(),
   };
 
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      data.wallets.push(wallet);
+      return wallet;
+    });
+  }
+
   await database.wallets.put(wallet);
   return wallet;
 }
@@ -41,6 +49,28 @@ export async function updateWallet(
   patch: UpdateWalletPatch,
   database: CatatkuDB = db,
 ): Promise<Wallet> {
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      const idx = data.wallets.findIndex((w) => w.id === id);
+      if (idx === -1) throw new Error('Dompet tidak ditemukan.');
+      const existing = data.wallets[idx];
+      const nextName = patch.name !== undefined ? patch.name.trim() : existing.name;
+      if (!nextName) throw new Error('Nama dompet tidak boleh kosong.');
+      const nextInitial =
+        patch.initialBalance !== undefined
+          ? assertValidRupiah(patch.initialBalance, { allowZero: true })
+          : existing.initialBalance;
+      const updated: Wallet = {
+        ...existing,
+        name: nextName,
+        type: patch.type ?? existing.type,
+        initialBalance: nextInitial,
+      };
+      data.wallets[idx] = updated;
+      return updated;
+    });
+  }
+
   const existing = await database.wallets.get(id);
   if (!existing) {
     throw new Error('Dompet tidak ditemukan.');

@@ -31,6 +31,8 @@ import {
 import type { RecurringFrequency } from '../domain/types';
 import { BottomSheet } from './BottomSheet';
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 interface SettingsSheetProps {
   open: boolean;
   snapshot: LedgerSnapshot;
@@ -151,6 +153,11 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPendingRestore(null);
+      setErrorMessage('Ukuran file backup maksimal 5 MB.');
+      return;
+    }
 
     try {
       const text = await file.text();
@@ -330,6 +337,11 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPendingSharedPack(null);
+      setErrorMessage('Ukuran file paket berbagi maksimal 5 MB.');
+      return;
+    }
 
     try {
       const text = await file.text();

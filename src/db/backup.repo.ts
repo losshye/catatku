@@ -1,10 +1,23 @@
 import type { BackupPayload } from '../domain/export';
 import { type CatatkuDB, db } from './database';
+import { getActiveVaultKey, mutateActiveVaultData } from './vault';
 
 export async function restoreBackupSnapshot(
   payload: BackupPayload,
   database: CatatkuDB = db,
 ): Promise<void> {
+  if (getActiveVaultKey(database)) {
+    await mutateActiveVaultData(database, (data) => {
+      data.wallets = [...payload.wallets];
+      data.categories = [...payload.categories];
+      data.transactions = [...payload.transactions];
+      data.budgets = [...payload.budgets];
+      data.recurring = [...payload.recurring];
+      data.savingsGoals = [...payload.savingsGoals];
+    });
+    return;
+  }
+
   await database.transaction(
     'rw',
     [

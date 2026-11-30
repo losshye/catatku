@@ -7,7 +7,7 @@ export interface PinRecord {
 }
 
 const PIN_REGEX = /^\d{6}$/;
-const PBKDF2_ITERATIONS = 100_000;
+export const PBKDF2_ITERATIONS = 600_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 256;
 
@@ -76,16 +76,20 @@ async function deriveHashBytes(
   return new Uint8Array(derived);
 }
 
-export async function hashPin(pin: string): Promise<PinRecord> {
+export async function hashPin(
+  pin: string,
+  iterations: number = PBKDF2_ITERATIONS,
+): Promise<PinRecord> {
   const validPin = assertValidPin(pin);
+  const safeIterations = Math.max(10_000, iterations);
   const saltBuffer = new ArrayBuffer(SALT_BYTES);
   const salt = new Uint8Array(saltBuffer);
   globalThis.crypto.getRandomValues(salt);
-  const hashBytes = await deriveHashBytes(validPin, salt, PBKDF2_ITERATIONS);
+  const hashBytes = await deriveHashBytes(validPin, salt, safeIterations);
 
   return {
     algorithm: 'PBKDF2-SHA256',
-    iterations: PBKDF2_ITERATIONS,
+    iterations: safeIterations,
     saltHex: bytesToHex(salt),
     hashHex: bytesToHex(hashBytes),
     updatedAt: Date.now(),

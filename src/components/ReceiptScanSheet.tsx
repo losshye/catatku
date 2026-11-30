@@ -10,9 +10,12 @@ interface ReceiptScanSheetProps {
   onApply: (parsed: ParsedReceipt) => void;
 }
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 export function ReceiptScanSheet({ open, onClose, onApply }: ReceiptScanSheetProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [rawText, setRawText] = useState('');
+  const [imageError, setImageError] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -26,7 +29,12 @@ export function ReceiptScanSheet({ open, onClose, onApply }: ReceiptScanSheetPro
   function handleSelectImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
+    setImageError(null);
     if (!file) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError('Ukuran foto struk maksimal 5 MB.');
+      return;
+    }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(URL.createObjectURL(file));
   }
@@ -55,6 +63,11 @@ export function ReceiptScanSheet({ open, onClose, onApply }: ReceiptScanSheetPro
               className="hidden"
             />
           </label>
+          {imageError && (
+            <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+              {imageError}
+            </p>
+          )}
           {previewUrl && (
             <img
               src={previewUrl}

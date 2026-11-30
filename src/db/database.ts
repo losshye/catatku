@@ -70,6 +70,11 @@ export class CatatkuDB extends Dexie {
 export const db = new CatatkuDB();
 
 export async function seedInitialData(database: CatatkuDB = db): Promise<void> {
+  const encryptedVault = await database.security.get('vault');
+  if (encryptedVault) {
+    return;
+  }
+
   await database.transaction('rw', database.wallets, database.categories, async () => {
     const walletCount = await database.wallets.count();
     if (walletCount === 0) {

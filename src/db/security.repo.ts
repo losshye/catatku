@@ -1,8 +1,23 @@
-import { hashPin, type PinRecord } from '../domain/pin';
+import { hashPin, type PinRecord, verifyPin } from '../domain/pin';
 import { type CatatkuDB, db, seedInitialData } from './database';
+import {
+  clearActiveVaultKey,
+  clearPlaintextTables,
+  disableVaultEncryption,
+  enableOrRotateVault,
+  hasEncryptedVault,
+  unlockVaultWithPin,
+} from './vault';
 
 const LEGACY_PIN_STORAGE_KEY = 'catatku:pin:v1';
 const LEGACY_BIOMETRIC_STORAGE_KEY = 'catatku:biometric:v1';
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 30_000;
+
+export interface LockoutState {
+  failedAttempts: number;
+  lockUntil: number;
+}
 
 function getSafeStorage(): Storage | null {
   if (typeof window === 'undefined') return null;
@@ -117,20 +132,91 @@ export async function loadPinRecord(database: CatatkuDB = db): Promise<PinRecord
 
 export async function savePin(pin: string, database: CatatkuDB = db): Promise<PinRecord> {
   const record = await hashPin(pin);
+  await enableOrRotateVault(pin, database);
   await database.security.put({
     id: 'pin',
     payload: encodePinPayload(record),
     updatedAt: record.updatedAt,
   });
+  await database.security.delete('lockout');
   getSafeStorage()?.removeItem(LEGACY_PIN_STORAGE_KEY);
   return record;
 }
 
+export async function verifyAndUnlockWithPin(
+  pin: string,
+  record: PinRecord | null,
+  database: CatatkuDB = db,
+): Promise<boolean> {
+  const vaultExists = await hasEncryptedVault(database);
+
+  if (record) {
+    const ok = await verifyPin(pin, record);
+    if (!ok) return false;
+    if (vaultExists) {
+      const unlocked = await unlockVaultWithPin(pin, database);
+      if (!unlocked) return false;
+    } else {
+      await enableOrRotateVault(pin, database);
+    }
+    await resetPinLockout(database);
+    return true;
+  }
+
+  if (vaultExists) {
+    const unlocked = await unlockVaultWithPin(pin, database);
+    if (unlocked) {
+      await resetPinLockout(database);
+    }
+    return unlocked;
+  }
+
+  return false;
+}
+
 export async function removePin(database: CatatkuDB = db): Promise<void> {
-  await database.security.bulkDelete(['pin', 'biometric']);
+  await disableVaultEncryption(database);
+  await database.security.bulkDelete(['pin', 'biometric', 'lockout']);
   const storage = getSafeStorage();
   storage?.removeItem(LEGACY_PIN_STORAGE_KEY);
   storage?.removeItem(LEGACY_BIOMETRIC_STORAGE_KEY);
+}
+
+export async function loadPinLockout(database: CatatkuDB = db): Promise<LockoutState> {
+  const entry = await database.security.get('lockout');
+  if (!entry) return { failedAttempts: 0, lockUntil: 0 };
+  try {
+    const parsed = JSON.parse(entry.payload) as Partial<LockoutState>;
+    return {
+      failedAttempts: typeof parsed.failedAttempts === 'number' ? parsed.failedAttempts : 0,
+      lockUntil: typeof parsed.lockUntil === 'number' ? parsed.lockUntil : 0,
+    };
+  } catch {
+    return { failedAttempts: 0, lockUntil: 0 };
+  }
+}
+
+export async function recordFailedPinAttempt(
+  now = Date.now(),
+  database: CatatkuDB = db,
+): Promise<LockoutState> {
+  const current = await loadPinLockout(database);
+  const failedAttempts = current.failedAttempts + 1;
+  const lockUntil = failedAttempts >= MAX_FAILED_ATTEMPTS ? now + LOCKOUT_DURATION_MS : 0;
+  const next: LockoutState = {
+    failedAttempts: lockUntil > 0 ? 0 : failedAttempts,
+    lockUntil,
+  };
+  await database.security.put({
+    id: 'lockout',
+    payload: JSON.stringify(next),
+    updatedAt: now,
+  });
+  return next;
+}
+
+export async function resetPinLockout(database: CatatkuDB = db): Promise<void> {
+  await database.security.delete('lockout');
 }
 
 export async function loadBiometricCredentialId(
@@ -173,29 +259,9 @@ export async function removeBiometricCredentialId(database: CatatkuDB = db): Pro
 }
 
 export async function resetAllLocalData(database: CatatkuDB = db): Promise<void> {
-  await database.transaction(
-    'rw',
-    [
-      database.wallets,
-      database.categories,
-      database.transactions,
-      database.budgets,
-      database.recurring,
-      database.savingsGoals,
-      database.security,
-    ],
-    async () => {
-      await Promise.all([
-        database.wallets.clear(),
-        database.categories.clear(),
-        database.transactions.clear(),
-        database.budgets.clear(),
-        database.recurring.clear(),
-        database.savingsGoals.clear(),
-        database.security.clear(),
-      ]);
-    },
-  );
+  clearActiveVaultKey(database);
+  await clearPlaintextTables(database);
+  await database.security.clear();
   const storage = getSafeStorage();
   storage?.removeItem(LEGACY_PIN_STORAGE_KEY);
   storage?.removeItem(LEGACY_BIOMETRIC_STORAGE_KEY);

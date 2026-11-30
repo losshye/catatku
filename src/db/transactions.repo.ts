@@ -1,8 +1,9 @@
 import { computeBudgetProgress } from '../domain/budget';
 import { toMonthKey } from '../domain/date';
 import { type NewTransactionInput, validateTransactionInput } from '../domain/transaction';
-import type { Transaction } from '../domain/types';
+import type { Budget, Category, Transaction } from '../domain/types';
 import { type CatatkuDB, db } from './database';
+import { getActiveVaultKey, mutateActiveVaultData } from './vault';
 
 const LAST_WALLET_KEY = 'catatku:lastWalletId';
 
@@ -38,6 +39,34 @@ export function setLastUsedWalletId(walletId: string): void {
   }
 }
 
+function computeBudgetAlertFromMemory(
+  tx: Transaction,
+  budgets: Budget[],
+  categories: Category[],
+  allTransactions: Transaction[],
+): BudgetAlert | null {
+  if (tx.type !== 'expense' || !tx.categoryId) {
+    return null;
+  }
+  const txMonth = toMonthKey(tx.date);
+  const matchingBudget = budgets.find(
+    (b) => b.categoryId === tx.categoryId && b.month === txMonth,
+  );
+  if (!matchingBudget) {
+    return null;
+  }
+  const progress = computeBudgetProgress(matchingBudget, allTransactions);
+  if (progress.status === 'normal') {
+    return null;
+  }
+  const category = categories.find((c) => c.id === tx.categoryId);
+  return {
+    categoryName: category?.name ?? 'Kategori',
+    percent: progress.percent,
+    status: progress.status,
+  };
+}
+
 async function evaluateBudgetAlert(
   tx: Transaction,
   database: CatatkuDB,
@@ -57,17 +86,13 @@ async function evaluateBudgetAlert(
   }
 
   const allTransactions = await database.transactions.toArray();
-  const progress = computeBudgetProgress(matchingBudget, allTransactions);
-  if (progress.status === 'normal') {
-    return null;
-  }
-
   const category = await database.categories.get(tx.categoryId);
-  return {
-    categoryName: category?.name ?? 'Kategori',
-    percent: progress.percent,
-    status: progress.status,
-  };
+  return computeBudgetAlertFromMemory(
+    tx,
+    [matchingBudget],
+    category ? [category] : [],
+    allTransactions,
+  );
 }
 
 export function formatBudgetAlertMessage(alert: BudgetAlert): string {
@@ -86,6 +111,15 @@ export async function addTransaction(
     ...valid,
     createdAt: Date.now(),
   };
+
+  if (getActiveVaultKey(database)) {
+    const budgetAlert = await mutateActiveVaultData(database, (data) => {
+      data.transactions.push(tx);
+      return computeBudgetAlertFromMemory(tx, data.budgets, data.categories, data.transactions);
+    });
+    setLastUsedWalletId(tx.walletId);
+    return { transaction: tx, budgetAlert };
+  }
 
   const budgetAlert = await database.transaction(
     'rw',
@@ -108,6 +142,24 @@ export async function updateTransaction(
   database: CatatkuDB = db,
 ): Promise<TransactionWriteResult> {
   const valid = validateTransactionInput(patch);
+
+  if (getActiveVaultKey(database)) {
+    const result = await mutateActiveVaultData(database, (data) => {
+      const idx = data.transactions.findIndex((t) => t.id === id);
+      if (idx === -1) throw new Error('Transaksi tidak ditemukan.');
+      const updated: Transaction = { ...data.transactions[idx], ...valid };
+      data.transactions[idx] = updated;
+      const budgetAlert = computeBudgetAlertFromMemory(
+        updated,
+        data.budgets,
+        data.categories,
+        data.transactions,
+      );
+      return { transaction: updated, budgetAlert };
+    });
+    setLastUsedWalletId(result.transaction.walletId);
+    return result;
+  }
 
   const result = await database.transaction(
     'rw',
@@ -138,6 +190,14 @@ export async function deleteTransaction(
   id: string,
   database: CatatkuDB = db,
 ): Promise<Transaction | undefined> {
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      const idx = data.transactions.findIndex((t) => t.id === id);
+      if (idx === -1) return undefined;
+      const [removed] = data.transactions.splice(idx, 1);
+      return removed;
+    });
+  }
   const existing = await database.transactions.get(id);
   if (!existing) return undefined;
   await database.transactions.delete(id);
@@ -163,6 +223,18 @@ export async function restoreTransaction(
     createdAt: tx.createdAt,
     ...valid,
   };
+
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      const idx = data.transactions.findIndex((t) => t.id === restored.id);
+      if (idx !== -1) {
+        data.transactions[idx] = restored;
+      } else {
+        data.transactions.push(restored);
+      }
+      return restored;
+    });
+  }
 
   await database.transactions.put(restored);
   return restored;

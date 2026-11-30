@@ -2,6 +2,7 @@ import { assertValidRupiah } from '../domain/money';
 import { type SavingsGoalInput, validateSavingsGoalInput } from '../domain/savings';
 import type { SavingsGoal } from '../domain/types';
 import { type CatatkuDB, db } from './database';
+import { getActiveVaultKey, mutateActiveVaultData } from './vault';
 
 export async function createSavingsGoal(
   input: SavingsGoalInput,
@@ -17,6 +18,13 @@ export async function createSavingsGoal(
     createdAt: Date.now(),
   };
 
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      data.savingsGoals.push(goal);
+      return goal;
+    });
+  }
+
   await database.savingsGoals.add(goal);
   return goal;
 }
@@ -30,6 +38,20 @@ export async function contributeSavingsGoal(
     throw new Error('Nominal perubahan tabungan harus bilangan bulat selain 0');
   }
   assertValidRupiah(Math.abs(deltaAmount), { allowZero: false });
+
+  if (getActiveVaultKey(database)) {
+    return mutateActiveVaultData(database, (data) => {
+      const idx = data.savingsGoals.findIndex((g) => g.id === goalId);
+      if (idx === -1) throw new Error('Tujuan tabungan tidak ditemukan');
+      const existing = data.savingsGoals[idx];
+      const updated: SavingsGoal = {
+        ...existing,
+        currentAmount: Math.max(0, existing.currentAmount + deltaAmount),
+      };
+      data.savingsGoals[idx] = updated;
+      return updated;
+    });
+  }
 
   const existing = await database.savingsGoals.get(goalId);
   if (!existing) {
@@ -46,5 +68,11 @@ export async function deleteSavingsGoal(
   goalId: string,
   database: CatatkuDB = db,
 ): Promise<void> {
+  if (getActiveVaultKey(database)) {
+    await mutateActiveVaultData(database, (data) => {
+      data.savingsGoals = data.savingsGoals.filter((g) => g.id !== goalId);
+    });
+    return;
+  }
   await database.savingsGoals.delete(goalId);
 }
