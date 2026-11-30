@@ -1,5 +1,8 @@
 import { lazy, Suspense, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
+import { PinLockScreen } from './components/PinLockScreen';
+import { getPinRecord } from './db/security.repo';
+import type { PinRecord } from './domain/pin';
 import type { ScreenKey } from './domain/types';
 import { HomeScreen } from './screens/HomeScreen';
 
@@ -16,6 +19,21 @@ const HistoryScreen = lazy(() =>
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
   const [historyCategoryFilter, setHistoryCategoryFilter] = useState<string>('');
+  const [pinRecord, setPinRecord] = useState<PinRecord | null>(() => getPinRecord());
+  const [unlocked, setUnlocked] = useState<boolean>(() => getPinRecord() === null);
+
+  if (pinRecord && !unlocked) {
+    return (
+      <PinLockScreen
+        record={pinRecord}
+        onUnlocked={() => setUnlocked(true)}
+        onResetComplete={() => {
+          setPinRecord(null);
+          setUnlocked(true);
+        }}
+      />
+    );
+  }
 
   function handleSelectScreen(next: ScreenKey) {
     if (next !== 'history') {
