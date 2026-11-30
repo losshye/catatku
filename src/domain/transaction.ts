@@ -71,7 +71,7 @@ export function rankFavoriteCategories(
     }
   }
 
-  return [...eligible].sort((a, b) => {
+  return eligible.toSorted((a, b) => {
     const diff = (usageCount.get(b.id) ?? 0) - (usageCount.get(a.id) ?? 0);
     if (diff !== 0) return diff;
     return a.createdAt - b.createdAt;

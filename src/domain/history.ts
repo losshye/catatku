@@ -43,7 +43,7 @@ export function filterAndGroupTransactions(
     return true;
   });
 
-  const sorted = [...filtered].sort((a, b) =>
+  const sorted = filtered.toSorted((a, b) =>
     b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt - a.createdAt,
   );
 

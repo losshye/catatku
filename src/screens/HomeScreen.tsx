@@ -45,8 +45,8 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const walletsById = new Map(wallets.map((w) => [w.id, w]));
 
-  const recentFive = [...transactions]
-    .sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt - a.createdAt))
+  const recentFive = transactions
+    .toSorted((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt - a.createdAt))
     .slice(0, 5);
 
   return (
