@@ -41,4 +41,4 @@ export interface Budget {
   limitAmount: number;
 }
 
-export type ScreenKey = 'home' | 'input' | 'budget' | 'history';
+export type ScreenKey = 'home' | 'input' | 'budget' | 'history' | 'report';

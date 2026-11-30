@@ -26,6 +26,11 @@ const ITEMS: Array<{ key: ScreenKey; label: string; iconPath: string }> = [
     label: 'Riwayat',
     iconPath: 'M4 7h16M4 12h16M4 17h10',
   },
+  {
+    key: 'report',
+    label: 'Laporan',
+    iconPath: 'M12 3v9h9A9 9 0 1 1 12 3Z',
+  },
 ];
 
 export function BottomNav({ active, onSelect }: BottomNavProps) {
@@ -34,7 +39,7 @@ export function BottomNav({ active, onSelect }: BottomNavProps) {
       aria-label="Navigasi utama"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 px-1 py-1">
+      <div className="mx-auto grid max-w-md grid-cols-5 px-1 py-1">
         {ITEMS.map((item) => {
           const isActive = active === item.key;
           return (

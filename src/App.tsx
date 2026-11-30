@@ -15,6 +15,9 @@ const BudgetScreen = lazy(() =>
 const HistoryScreen = lazy(() =>
   import('./screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
 );
+const ReportScreen = lazy(() =>
+  import('./screens/ReportScreen').then((m) => ({ default: m.ReportScreen })),
+);
 
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
@@ -60,6 +63,7 @@ export function App() {
             {screen === 'history' && (
               <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
             )}
+            {screen === 'report' && <ReportScreen />}
           </Suspense>
         )}
       </main>
