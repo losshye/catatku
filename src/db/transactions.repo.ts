@@ -52,22 +52,30 @@ function computeBudgetAlertFromMemory(
   }
   const cycleStartDay = getCycleStartDay();
   const txMonth = getCycleMonthKey(tx.date, cycleStartDay);
-  const matchingBudget = budgets.find(
-    (b) => b.categoryId === tx.categoryId && b.month === txMonth,
-  );
-  if (!matchingBudget) {
-    return null;
+  const categoryIds = tx.splits?.length
+    ? [...new Set(tx.splits.map((s) => s.categoryId))]
+    : [tx.categoryId];
+
+  let bestAlert: BudgetAlert | null = null;
+  for (const catId of categoryIds) {
+    const matchingBudget = budgets.find(
+      (b) => b.categoryId === catId && b.month === txMonth,
+    );
+    if (!matchingBudget) continue;
+    const progress = computeBudgetProgress(matchingBudget, allTransactions, cycleStartDay);
+    if (progress.status === 'normal') continue;
+    const category = categories.find((c) => c.id === catId);
+    const candidate: BudgetAlert = {
+      categoryName: category?.name ?? 'Kategori',
+      percent: progress.percent,
+      status: progress.status,
+    };
+    if (candidate.status === 'exceeded') return candidate;
+    if (!bestAlert || candidate.percent > bestAlert.percent) {
+      bestAlert = candidate;
+    }
   }
-  const progress = computeBudgetProgress(matchingBudget, allTransactions, cycleStartDay);
-  if (progress.status === 'normal') {
-    return null;
-  }
-  const category = categories.find((c) => c.id === tx.categoryId);
-  return {
-    categoryName: category?.name ?? 'Kategori',
-    percent: progress.percent,
-    status: progress.status,
-  };
+  return bestAlert;
 }
 
 async function evaluateBudgetAlert(
@@ -79,23 +87,27 @@ async function evaluateBudgetAlert(
   }
 
   const txMonth = getCycleMonthKey(tx.date, getCycleStartDay());
-  const matchingBudget = await database.budgets
-    .where('[categoryId+month]')
-    .equals([tx.categoryId, txMonth])
-    .first();
+  const categoryIds = tx.splits?.length
+    ? [...new Set(tx.splits.map((s) => s.categoryId))]
+    : [tx.categoryId];
 
-  if (!matchingBudget) {
+  const matchingBudgets = (
+    await Promise.all(
+      categoryIds.map((catId) =>
+        database.budgets.where('[categoryId+month]').equals([catId, txMonth]).first(),
+      ),
+    )
+  ).filter((b): b is Budget => Boolean(b));
+
+  if (matchingBudgets.length === 0) {
     return null;
   }
 
-  const allTransactions = await database.transactions.toArray();
-  const category = await database.categories.get(tx.categoryId);
-  return computeBudgetAlertFromMemory(
-    tx,
-    [matchingBudget],
-    category ? [category] : [],
-    allTransactions,
-  );
+  const [allTransactions, categories] = await Promise.all([
+    database.transactions.toArray(),
+    database.categories.toArray(),
+  ]);
+  return computeBudgetAlertFromMemory(tx, matchingBudgets, categories, allTransactions);
 }
 
 export function formatBudgetAlertMessage(alert: BudgetAlert): string {
@@ -188,7 +200,7 @@ export async function updateTransaction(
     const result = await mutateActiveVaultData(database, (data) => {
       const idx = data.transactions.findIndex((t) => t.id === id);
       if (idx === -1) throw new Error('Transaksi tidak ditemukan.');
-      const updated: Transaction = { ...data.transactions[idx], ...valid };
+      const updated: Transaction = { ...data.transactions[idx], ...valid, splits: valid.splits };
       data.transactions[idx] = updated;
       const budgetAlert = computeBudgetAlertFromMemory(
         updated,
@@ -216,6 +228,7 @@ export async function updateTransaction(
       const updated: Transaction = {
         ...existing,
         ...valid,
+        splits: valid.splits,
       };
       await database.transactions.put(updated);
       const budgetAlert = await evaluateBudgetAlert(updated, database);
@@ -257,6 +270,7 @@ export async function restoreTransaction(
     toWalletId: tx.toWalletId,
     date: tx.date,
     note: tx.note,
+    splits: tx.splits,
   });
 
   const restored: Transaction = {

@@ -153,6 +153,9 @@ export function InputScreen({ onSaved }: InputScreenProps) {
                   if (bm.toWalletId) setToWalletId(bm.toWalletId);
                   setNote(bm.note);
                   setDate(toLocalDateString());
+                  setSplitMode(false);
+                  setSplitRows([]);
+                  setAdminFeeDigits('');
                   setError(null);
                 }}
                 className="font-medium text-[var(--text)] pr-1.5"

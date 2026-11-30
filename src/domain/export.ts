@@ -3,12 +3,14 @@ import type {
   Budget,
   Category,
   CategoryType,
+  DebtDirection,
   DebtRecord,
   RecurringFrequency,
   RecurringRule,
   SavingsGoal,
   Transaction,
   TransactionBookmark,
+  TransactionSplit,
   TransactionType,
   Wallet,
   WalletType,
@@ -20,6 +22,7 @@ const MONTH_REGEX = /^\d{4}-\d{2}$/;
 const WALLET_TYPES: ReadonlySet<WalletType> = new Set(['cash', 'bank', 'ewallet']);
 const CATEGORY_TYPES: ReadonlySet<CategoryType> = new Set(['expense', 'income', 'both']);
 const TRANSACTION_TYPES: ReadonlySet<TransactionType> = new Set(['expense', 'income', 'transfer']);
+const DEBT_DIRECTIONS: ReadonlySet<DebtDirection> = new Set(['lent', 'borrowed']);
 const RECURRING_FREQUENCIES: ReadonlySet<RecurringFrequency> = new Set([
   'daily',
   'weekly',
@@ -182,7 +185,38 @@ function validateTransaction(raw: unknown): Transaction {
     throw new Error('Catatan transaksi tidak valid');
   }
   const createdAt = assertSafeTimestamp(raw.createdAt, 'transaction.createdAt');
-  return { id, type, amount, categoryId, walletId, toWalletId, date: raw.date, note: raw.note, createdAt };
+  let splits: TransactionSplit[] | undefined;
+  if (raw.splits !== undefined) {
+    if (!Array.isArray(raw.splits) || raw.splits.length === 0) {
+      throw new Error('Data split transaksi tidak valid');
+    }
+    if (type === 'transfer') {
+      throw new Error('Transaksi transfer tidak mendukung split kategori');
+    }
+    let splitSum = 0;
+    splits = raw.splits.map((item) => {
+      if (!isRecord(item)) throw new Error('Item split transaksi tidak valid');
+      const splitCategoryId = assertNonEmptyString(item.categoryId, 'split.categoryId');
+      const splitAmount = assertValidRupiah(item.amount as number, { allowZero: false });
+      splitSum += splitAmount;
+      return { categoryId: splitCategoryId, amount: splitAmount };
+    });
+    if (splitSum !== amount) {
+      throw new Error('Jumlah split transaksi tidak sama dengan total nominal');
+    }
+  }
+  return {
+    id,
+    type,
+    amount,
+    categoryId,
+    walletId,
+    toWalletId,
+    date: raw.date,
+    note: raw.note,
+    createdAt,
+    ...(splits ? { splits } : {}),
+  };
 }
 
 function validateBudget(raw: unknown): Budget {
@@ -244,6 +278,58 @@ function validateSavingsGoal(raw: unknown): SavingsGoal {
   return { id, name, targetAmount, currentAmount, targetDate: raw.targetDate, createdAt };
 }
 
+function validateBookmark(raw: unknown): TransactionBookmark {
+  if (!isRecord(raw)) throw new Error('Data bookmark tidak valid');
+  const id = assertNonEmptyString(raw.id, 'bookmark.id');
+  const label = assertNonEmptyString(raw.label, 'bookmark.label');
+  if (typeof raw.type !== 'string' || !TRANSACTION_TYPES.has(raw.type as TransactionType)) {
+    throw new Error('Jenis transaksi bookmark tidak valid');
+  }
+  const type = raw.type as TransactionType;
+  const amount = assertValidRupiah(raw.amount as number, { allowZero: false });
+  const categoryId = raw.categoryId === null ? null : assertNonEmptyString(raw.categoryId, 'bookmark.categoryId');
+  const walletId = assertNonEmptyString(raw.walletId, 'bookmark.walletId');
+  const toWalletId = raw.toWalletId === null ? null : assertNonEmptyString(raw.toWalletId, 'bookmark.toWalletId');
+  if (typeof raw.note !== 'string') {
+    throw new Error('Catatan bookmark tidak valid');
+  }
+  const createdAt = assertSafeTimestamp(raw.createdAt, 'bookmark.createdAt');
+  return { id, label, type, amount, categoryId, walletId, toWalletId, note: raw.note, createdAt };
+}
+
+function validateDebtRecord(raw: unknown): DebtRecord {
+  if (!isRecord(raw)) throw new Error('Data hutang tidak valid');
+  const id = assertNonEmptyString(raw.id, 'debt.id');
+  const personName = assertNonEmptyString(raw.personName, 'debt.personName');
+  if (typeof raw.direction !== 'string' || !DEBT_DIRECTIONS.has(raw.direction as DebtDirection)) {
+    throw new Error('Arah hutang tidak valid');
+  }
+  const totalAmount = assertValidRupiah(raw.totalAmount as number, { allowZero: false });
+  const paidAmount = assertValidRupiah(raw.paidAmount as number, { allowZero: true });
+  if (paidAmount > totalAmount) {
+    throw new Error('Nominal terbayar hutang melebihi total');
+  }
+  if (typeof raw.note !== 'string') {
+    throw new Error('Catatan hutang tidak valid');
+  }
+  if (raw.dueDate !== null && raw.dueDate !== undefined) {
+    if (typeof raw.dueDate !== 'string' || !DATE_REGEX.test(raw.dueDate)) {
+      throw new Error('Format jatuh tempo hutang tidak valid');
+    }
+  }
+  const createdAt = assertSafeTimestamp(raw.createdAt, 'debt.createdAt');
+  return {
+    id,
+    personName,
+    direction: raw.direction as DebtDirection,
+    totalAmount,
+    paidAmount,
+    note: raw.note,
+    dueDate: raw.dueDate ?? null,
+    createdAt,
+  };
+}
+
 export function parseBackupJson(rawText: string): BackupPayload {
   let parsed: unknown;
   try {
@@ -276,9 +362,11 @@ export function parseBackupJson(rawText: string): BackupPayload {
     ? parsed.savingsGoals.map(validateSavingsGoal)
     : [];
   const bookmarks = Array.isArray(parsed.bookmarks)
-    ? (parsed.bookmarks as TransactionBookmark[])
+    ? parsed.bookmarks.map(validateBookmark)
     : [];
-  const debts = Array.isArray(parsed.debts) ? (parsed.debts as DebtRecord[]) : [];
+  const debts = Array.isArray(parsed.debts)
+    ? parsed.debts.map(validateDebtRecord)
+    : [];
 
   if (wallets.length === 0) {
     throw new Error('Backup harus memiliki minimal 1 dompet');
