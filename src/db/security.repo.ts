@@ -13,8 +13,11 @@ import {
 
 const LEGACY_PIN_STORAGE_KEY = 'catatku:pin:v1';
 const LEGACY_BIOMETRIC_STORAGE_KEY = 'catatku:biometric:v1';
+const CYCLE_START_DAY_STORAGE_KEY = 'catatku:cycle-start-day:v1';
+const LAST_WALLET_STORAGE_KEY = 'catatku:last-wallet:v1';
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 30_000;
+const MAX_LOCKOUT_EXPONENT = 5;
 
 export interface LockoutState {
   failedAttempts: number;
@@ -177,6 +180,11 @@ export async function verifyAndUnlockWithPin(
   record: PinRecord | null,
   database: CatatkuDB = db,
 ): Promise<boolean> {
+  const lockout = await loadPinLockout(database);
+  if (lockout.lockUntil > Date.now()) {
+    return false;
+  }
+
   const vaultExists = await hasEncryptedVault(database);
 
   if (record) {
@@ -231,9 +239,11 @@ export async function recordFailedPinAttempt(
 ): Promise<LockoutState> {
   const current = await loadPinLockout(database);
   const failedAttempts = current.failedAttempts + 1;
-  const lockUntil = failedAttempts >= MAX_FAILED_ATTEMPTS ? now + LOCKOUT_DURATION_MS : 0;
+  const exponent = Math.min(Math.max(0, failedAttempts - MAX_FAILED_ATTEMPTS), MAX_LOCKOUT_EXPONENT);
+  const lockUntil =
+    failedAttempts >= MAX_FAILED_ATTEMPTS ? now + LOCKOUT_DURATION_MS * 2 ** exponent : 0;
   const next: LockoutState = {
-    failedAttempts: lockUntil > 0 ? 0 : failedAttempts,
+    failedAttempts,
     lockUntil,
   };
   await database.security.put({
@@ -294,5 +304,7 @@ export async function resetAllLocalData(database: CatatkuDB = db): Promise<void>
   const storage = getSafeStorage();
   storage?.removeItem(LEGACY_PIN_STORAGE_KEY);
   storage?.removeItem(LEGACY_BIOMETRIC_STORAGE_KEY);
+  storage?.removeItem(CYCLE_START_DAY_STORAGE_KEY);
+  storage?.removeItem(LAST_WALLET_STORAGE_KEY);
   await seedInitialData(database);
 }

@@ -3,8 +3,10 @@ import { CatatkuDB, seedInitialData } from '../../src/db/database';
 import { loadLedgerSnapshot } from '../../src/db/ledger';
 import {
   loadPinRecord,
+  recordFailedPinAttempt,
   recoverPinWithPhrase,
   removePin,
+  resetAllLocalData,
   savePin,
   verifyAndUnlockWithPin,
 } from '../../src/db/security.repo';
@@ -76,5 +78,38 @@ describe('F11 — security repository (IndexedDB AES-256-GCM vault)', () => {
     await removePin(testDb);
     expect(await testDb.security.get('vault')).toBeUndefined();
     expect(await testDb.transactions.count()).toBe(1);
+  }, 30_000);
+
+  it('enforces exponential lockout on failed attempts and clears localStorage on reset', async () => {
+    await savePin('135790', testDb);
+    clearActiveVaultKey(testDb);
+
+    const baseNow = Date.now();
+    for (let i = 0; i < 4; i += 1) {
+      const state = await recordFailedPinAttempt(baseNow, testDb);
+      expect(state.lockUntil).toBe(0);
+    }
+
+    const fifth = await recordFailedPinAttempt(baseNow, testDb);
+    expect(fifth.failedAttempts).toBe(5);
+    expect(fifth.lockUntil).toBe(baseNow + 30_000);
+
+    // Direct repo unlock must fail while lockout is active even with valid PIN
+    expect(await verifyAndUnlockWithPin('135790', null, testDb)).toBe(false);
+
+    const sixth = await recordFailedPinAttempt(baseNow, testDb);
+    expect(sixth.failedAttempts).toBe(6);
+    expect(sixth.lockUntil).toBe(baseNow + 60_000);
+
+    if (typeof window.localStorage?.setItem === 'function') {
+      window.localStorage.setItem('catatku:cycle-start-day:v1', '25');
+      window.localStorage.setItem('catatku:last-wallet:v1', 'wallet-tunai');
+    }
+    await resetAllLocalData(testDb);
+    expect(await testDb.security.count()).toBe(0);
+    if (typeof window.localStorage?.getItem === 'function') {
+      expect(window.localStorage.getItem('catatku:cycle-start-day:v1')).toBeNull();
+      expect(window.localStorage.getItem('catatku:last-wallet:v1')).toBeNull();
+    }
   }, 30_000);
 });

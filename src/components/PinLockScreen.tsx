@@ -7,7 +7,7 @@ import {
   resetAllLocalData,
   verifyAndUnlockWithPin,
 } from '../db/security.repo';
-import { hasRecoveryKeyConfigured } from '../db/vault';
+import { getActiveVaultKey, hasEncryptedVault, hasRecoveryKeyConfigured } from '../db/vault';
 import { verifyLocalBiometricCredential } from '../domain/biometric';
 import type { PinRecord } from '../domain/pin';
 import { validateRecoveryPhrase } from '../domain/recoveryPhrase';
@@ -76,6 +76,11 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
     try {
       const result = await verifyLocalBiometricCredential(biometricId);
       if (result.ok) {
+        if ((await hasEncryptedVault()) && !getActiveVaultKey()) {
+          setError('Masukkan PIN 6 digit untuk membuka enkripsi brankas.');
+          setShakeCount((c) => c + 1);
+          return;
+        }
         onUnlocked();
       } else if (!result.cancelled) {
         setError('Verifikasi biometrik gagal. Gunakan PIN 6 digit.');
@@ -102,8 +107,9 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           const lockout = await recordFailedPinAttempt();
           setNowMs(Date.now());
           if (lockout.lockUntil > Date.now()) {
+            const waitSec = Math.max(1, Math.ceil((lockout.lockUntil - Date.now()) / 1000));
             setLockUntil(lockout.lockUntil);
-            setError('Terlalu banyak percobaan salah. Tunggu 30 detik.');
+            setError(`Terlalu banyak percobaan salah. Tunggu ${waitSec} detik.`);
           } else {
             setError('PIN salah. Silakan coba lagi.');
           }

@@ -430,21 +430,39 @@ export async function readActiveVaultData(database: CatatkuDB = db): Promise<Vau
   };
 }
 
+const vaultMutationQueue = new WeakMap<CatatkuDB, Promise<void>>();
+
 export async function mutateActiveVaultData<T>(
   database: CatatkuDB,
   updater: (data: VaultData) => T | Promise<T>,
 ): Promise<T> {
-  const session = activeSessions.get(database);
-  if (!session) {
-    throw new Error('Brankas belum dibuka');
-  }
-  const data = await readActiveVaultData(database);
-  const result = await updater(data);
-  const cipher = await encryptVaultData(session.key, data);
-  await database.security.put({
-    id: 'vault',
-    payload: `${session.headerPrefix}.${cipher}`,
-    updatedAt: Date.now(),
+  const prev = vaultMutationQueue.get(database) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  return result;
+  const chained = prev.then(() => next);
+  vaultMutationQueue.set(database, chained);
+
+  await prev;
+  try {
+    const session = activeSessions.get(database);
+    if (!session) {
+      throw new Error('Brankas belum dibuka');
+    }
+    const data = await readActiveVaultData(database);
+    const result = await updater(data);
+    const cipher = await encryptVaultData(session.key, data);
+    await database.security.put({
+      id: 'vault',
+      payload: `${session.headerPrefix}.${cipher}`,
+      updatedAt: Date.now(),
+    });
+    return result;
+  } finally {
+    release();
+    if (vaultMutationQueue.get(database) === chained) {
+      vaultMutationQueue.delete(database);
+    }
+  }
 }
