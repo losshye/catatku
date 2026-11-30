@@ -25,6 +25,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
   const [lastDeleted, setLastDeleted] = useState<Transaction | null>(null);
   const [budgetAlertMessage, setBudgetAlertMessage] = useState<string | null>(null);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(50);
 
   const today = toLocalDateString();
   const groups = deriveHistoryGroups(snapshot, {
@@ -34,6 +35,20 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
     startDate: startDate || undefined,
     endDate: endDate || undefined,
   });
+
+  const totalItemsCount = groups.reduce((acc, g) => acc + g.items.length, 0);
+  const visibleGroups: typeof groups = [];
+  let remaining = visibleLimit;
+  for (const group of groups) {
+    if (remaining <= 0) break;
+    if (group.items.length <= remaining) {
+      visibleGroups.push(group);
+      remaining -= group.items.length;
+    } else {
+      visibleGroups.push({ ...group, items: group.items.slice(0, remaining) });
+      remaining = 0;
+    }
+  }
 
   async function handleDelete(tx: Transaction) {
     const removed = await deleteTransaction(tx.id);
@@ -207,7 +222,7 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
         </div>
       ) : (
         <div className="space-y-4">
-          {groups.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.date} className="space-y-2">
               <div className="flex items-center justify-between px-1 text-xs text-[var(--text-muted)]">
                 <h2 className="font-semibold text-[var(--text)]">
@@ -266,6 +281,15 @@ export function HistoryScreen({ initialCategoryId = '' }: HistoryScreenProps) {
               </ul>
             </div>
           ))}
+          {totalItemsCount > visibleLimit && (
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + 50)}
+              className="pressable card-surface min-h-[44px] w-full rounded-2xl text-xs font-semibold text-[var(--accent)] hover:border-[var(--border-strong)]"
+            >
+              Muat 50 lagi ({totalItemsCount - visibleLimit} tersisa)
+            </button>
+          )}
         </div>
       )}
 

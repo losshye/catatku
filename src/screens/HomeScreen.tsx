@@ -156,7 +156,7 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
 
       <div className="space-y-2.5">
         <h2 className="text-sm font-medium text-[var(--text-secondary)]">Dompet</h2>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
           {snapshot.wallets.map((w) => (
             <button
               key={w.id}

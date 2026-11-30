@@ -239,12 +239,19 @@ export function BudgetScreen() {
                             </span>
                           )}
                         </div>
-                        {d.note && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{d.note}</p>}
+                        {d.note && (
+                          <p
+                            title={d.note}
+                            className="mt-0.5 break-words [overflow-wrap:anywhere] line-clamp-2 text-xs text-[var(--text-muted)]"
+                          >
+                            {d.note}
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"
                         onClick={() => void deleteDebt(d.id)}
-                        className="min-h-[40px] px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)]"
+                        className="shrink-0 min-h-[40px] px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)]"
                       >
                         Hapus
                       </button>
@@ -279,12 +286,12 @@ export function BudgetScreen() {
                             }))
                           }
                           placeholder="Nominal cicil (Rp)"
-                          className="tabular-nums min-h-[40px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                          className="tabular-nums min-h-[40px] min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => void handleDebtPay(d.id)}
-                          className="pressable card-surface min-h-[40px] rounded-xl px-3 text-xs font-semibold text-[var(--text)]"
+                          className="pressable card-surface shrink-0 min-h-[40px] rounded-xl px-3 text-xs font-semibold text-[var(--text)]"
                         >
                           Cicil
                         </button>

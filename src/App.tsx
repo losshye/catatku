@@ -3,6 +3,12 @@ import { BottomNav } from './components/BottomNav';
 import { PinLockScreen } from './components/PinLockScreen';
 import { loadPinRecord } from './db/security.repo';
 import { hasEncryptedVault } from './db/vault';
+import {
+  DEV_DATA_CHANGED_EVENT,
+  type DevDatasetMode,
+  getDevDatasetMode,
+  setDevDatasetMode,
+} from './dev/worstCaseLedger';
 import type { PinRecord } from './domain/pin';
 import type { ScreenKey } from './domain/types';
 import { HomeScreen } from './screens/HomeScreen';
@@ -91,6 +97,64 @@ export function App() {
         )}
       </main>
       <BottomNav active={screen} onSelect={handleSelectScreen} />
+      {import.meta.env.DEV && <DevDataToggle />}
+    </div>
+  );
+}
+
+const DEV_MODES: Array<{ key: DevDatasetMode; label: string }> = [
+  { key: 'demo', label: 'Demo' },
+  { key: 'worst', label: 'Worst' },
+  { key: 'empty', label: 'Empty' },
+  { key: 'one', label: 'One' },
+  { key: 'many', label: '1k' },
+];
+
+function DevDataToggle() {
+  const [mode, setMode] = useState<DevDatasetMode>(() => getDevDatasetMode());
+  useEffect(() => {
+    const sync = () => setMode(getDevDatasetMode());
+    window.addEventListener(DEV_DATA_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(DEV_DATA_CHANGED_EVENT, sync);
+  }, []);
+
+  return (
+    <div
+      role="group"
+      aria-label="Dev dataset toggle"
+      style={{
+        position: 'fixed',
+        bottom: '76px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 40,
+        display: 'flex',
+        gap: '2px',
+        padding: '3px',
+        borderRadius: '9999px',
+        backgroundColor: 'rgba(24, 24, 27, 0.85)',
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '11px',
+      }}
+    >
+      {DEV_MODES.map((m) => (
+        <button
+          key={m.key}
+          type="button"
+          onClick={() => setDevDatasetMode(m.key)}
+          style={{
+            padding: '4px 9px',
+            borderRadius: '9999px',
+            border: 'none',
+            backgroundColor: mode === m.key ? '#ffffff' : 'transparent',
+            color: mode === m.key ? '#18181b' : '#e4e4e7',
+            fontWeight: mode === m.key ? 600 : 500,
+            transition: 'none',
+          }}
+        >
+          {m.label}
+        </button>
+      ))}
     </div>
   );
 }

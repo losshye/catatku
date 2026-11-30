@@ -145,6 +145,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
             >
               <button
                 type="button"
+                title={`${bm.label} · ${formatRupiah(bm.amount)}`}
                 onClick={() => {
                   setTxType(bm.type);
                   setDigits(String(bm.amount));
@@ -158,7 +159,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
                   setAdminFeeDigits('');
                   setError(null);
                 }}
-                className="font-medium text-[var(--text)] pr-1.5"
+                className="max-w-[240px] truncate font-medium text-[var(--text)] pr-1.5"
               >
                 ★ {bm.label} · {formatRupiah(bm.amount)}
               </button>
