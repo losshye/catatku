@@ -1,7 +1,279 @@
-export function InputScreen() {
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
+import { CategorySheet } from '../components/CategorySheet';
+import { Keypad } from '../components/Keypad';
+import { db } from '../db/database';
+import { addTransaction, getLastUsedWalletId } from '../db/transactions.repo';
+import { toLocalDateString } from '../domain/date';
+import { formatRupiah } from '../domain/money';
+import { rankFavoriteCategories } from '../domain/transaction';
+import type { TransactionType } from '../domain/types';
+
+interface InputScreenProps {
+  onSaved?: (message: string) => void;
+}
+
+const TX_TABS: Array<{ key: TransactionType; label: string }> = [
+  { key: 'expense', label: 'Pengeluaran' },
+  { key: 'income', label: 'Pemasukan' },
+  { key: 'transfer', label: 'Transfer' },
+];
+
+export function InputScreen({ onSaved }: InputScreenProps) {
+  const wallets = useLiveQuery(() => db.wallets.orderBy('createdAt').toArray(), []) ?? [];
+  const categories = useLiveQuery(() => db.categories.orderBy('createdAt').toArray(), []) ?? [];
+  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? [];
+
+  const [txType, setTxType] = useState<TransactionType>('expense');
+  const [digits, setDigits] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [selectedWalletId, setSelectedWalletId] = useState<string>(() => getLastUsedWalletId() ?? '');
+  const [toWalletId, setToWalletId] = useState<string>('');
+  const [date, setDate] = useState<string>(() => toLocalDateString());
+  const [note, setNote] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+
+  const effectiveWalletId =
+    wallets.some((w) => w.id === selectedWalletId) ? selectedWalletId : (wallets[0]?.id ?? '');
+
+  const availableDestinationWallets = wallets.filter((w) => w.id !== effectiveWalletId);
+  const effectiveToWalletId =
+    availableDestinationWallets.some((w) => w.id === toWalletId)
+      ? toWalletId
+      : (availableDestinationWallets[0]?.id ?? '');
+
+  const rankedCategories =
+    txType === 'transfer' ? [] : rankFavoriteCategories(categories, transactions, txType);
+
+  const parsedAmount = digits ? Number(digits) : 0;
+
+  async function handleSave() {
+    setError(null);
+    setFeedback(null);
+
+    try {
+      await addTransaction({
+        type: txType,
+        amount: parsedAmount,
+        categoryId: txType === 'transfer' ? null : selectedCategoryId,
+        walletId: effectiveWalletId,
+        toWalletId: txType === 'transfer' ? effectiveToWalletId : null,
+        date,
+        note,
+      });
+
+      const msg =
+        txType === 'transfer'
+          ? `Transfer ${formatRupiah(parsedAmount)} tersimpan.`
+          : `${txType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatRupiah(parsedAmount)} tersimpan.`;
+
+      setDigits('');
+      setNote('');
+      setSelectedCategoryId(null);
+      setFeedback(msg);
+      onSaved?.(msg);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan transaksi.');
+    }
+  }
+
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">Catat Transaksi</h1>
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+        {TX_TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => {
+              setTxType(tab.key);
+              setSelectedCategoryId(null);
+              setError(null);
+            }}
+            aria-pressed={txType === tab.key}
+            className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors duration-150 ease-out ${
+              txType === tab.key
+                ? 'bg-[var(--surface)] text-[var(--text)] font-semibold'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4 text-right">
+        <p className="text-xs text-[var(--text-muted)]">
+          {txType === 'expense' ? 'Pengeluaran' : txType === 'income' ? 'Pemasukan' : 'Transfer'}
+        </p>
+        <p
+          data-testid="nominal-display"
+          className="tabular-nums mt-1 text-3xl font-bold tracking-tight"
+        >
+          {formatRupiah(parsedAmount)}
+        </p>
+      </div>
+
+      {txType !== 'transfer' && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              Kategori
+            </h2>
+            <button
+              type="button"
+              onClick={() => setCategorySheetOpen(true)}
+              className="min-h-[44px] px-2 text-xs font-medium text-[var(--accent)]"
+            >
+              Kelola
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {rankedCategories.map((cat) => {
+              const active = selectedCategoryId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategoryId(cat.id);
+                    setError(null);
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[44px] rounded-xl border px-2 py-2 text-xs font-medium transition-colors duration-150 ease-out ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)] font-semibold'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
+                  }`}
+                >
+                  <span aria-hidden="true" className="mr-1">
+                    {cat.icon}
+                  </span>
+                  {cat.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label htmlFor="input-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
+            {txType === 'transfer' ? 'Dompet asal' : 'Dompet'}
+          </label>
+          <select
+            id="input-wallet"
+            value={effectiveWalletId}
+            onChange={(e) => setSelectedWalletId(e.target.value)}
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          >
+            {wallets.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {txType === 'transfer' ? (
+          <div>
+            <label htmlFor="input-to-wallet" className="mb-1 block text-xs text-[var(--text-muted)]">
+              Dompet tujuan
+            </label>
+            <select
+              id="input-to-wallet"
+              value={effectiveToWalletId}
+              onChange={(e) => setToWalletId(e.target.value)}
+              disabled={availableDestinationWallets.length === 0}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+            >
+              {availableDestinationWallets.length === 0 ? (
+                <option value="">Tambah dompet lain dulu</option>
+              ) : (
+                availableDestinationWallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+        ) : (
+          <div>
+            <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
+              Tanggal
+            </label>
+            <input
+              id="input-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+            />
+          </div>
+        )}
+      </div>
+
+      {txType === 'transfer' && (
+        <div>
+          <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
+            Tanggal
+          </label>
+          <input
+            id="input-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          />
+        </div>
+      )}
+
+      <div>
+        <label htmlFor="input-note" className="mb-1 block text-xs text-[var(--text-muted)]">
+          Catatan
+        </label>
+        <input
+          id="input-note"
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Opsional, misal makan siang"
+          className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+        />
+      </div>
+
+      <Keypad value={digits} onChange={setDigits} />
+
+      {error && (
+        <p role="alert" className="text-sm text-[var(--danger)]">
+          {error}
+        </p>
+      )}
+      {feedback && (
+        <p
+          role="status"
+          className="rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-2 text-sm"
+        >
+          {feedback}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={() => void handleSave()}
+        className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] transition-transform duration-100 ease-out active:scale-[0.99]"
+      >
+        Simpan
+      </button>
+
+      <CategorySheet
+        open={categorySheetOpen}
+        categories={categories}
+        onClose={() => setCategorySheetOpen(false)}
+      />
     </section>
   );
 }
