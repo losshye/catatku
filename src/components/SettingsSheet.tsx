@@ -1,9 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { restoreBackupSnapshot } from '../db/backup.repo';
 import type { LedgerSnapshot } from '../db/ledger';
 import { createRecurringRule, deleteRecurringRule } from '../db/recurring.repo';
-import { getPinRecord, removePin, savePin } from '../db/security.repo';
+import {
+  getBiometricCredentialId,
+  getPinRecord,
+  removeBiometricCredentialId,
+  removePin,
+  saveBiometricCredentialId,
+  savePin,
+} from '../db/security.repo';
 import { mergeSharedWalletPack } from '../db/sharedPack.repo';
+import { isBiometricSupported, registerLocalBiometricCredential } from '../domain/biometric';
 import { filterCategoriesForTransaction } from '../domain/category';
 import { formatDayLabel, toLocalDateString } from '../domain/date';
 import {
@@ -53,7 +61,21 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [isRestoring, setIsRestoring] = useState(false);
 
   const [hasPin, setHasPin] = useState<boolean>(() => getPinRecord() !== null);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [hasBiometric, setHasBiometric] = useState<boolean>(
+    () => getBiometricCredentialId() !== null,
+  );
   const [pinMode, setPinMode] = useState<'idle' | 'set' | 'disable'>('idle');
+
+  useEffect(() => {
+    let active = true;
+    void isBiometricSupported().then((ok) => {
+      if (active) setBiometricAvailable(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [currentPinInput, setCurrentPinInput] = useState('');
   const [newPinInput, setNewPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
@@ -168,6 +190,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     if (pinMode === 'disable') {
       removePin();
       setHasPin(false);
+      setHasBiometric(false);
       setPinMode('idle');
       setCurrentPinInput('');
       setStatusMessage('Kunci PIN dinonaktifkan.');
@@ -196,6 +219,25 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       setErrorMessage(err instanceof Error ? err.message : 'Gagal menyimpan PIN');
     } finally {
       setIsSavingPin(false);
+    }
+  }
+
+  async function handleToggleBiometric() {
+    setStatusMessage(null);
+    setErrorMessage(null);
+    if (hasBiometric) {
+      removeBiometricCredentialId();
+      setHasBiometric(false);
+      setStatusMessage('Buka kunci biometrik dinonaktifkan.');
+      return;
+    }
+    try {
+      const credId = await registerLocalBiometricCredential();
+      saveBiometricCredentialId(credId);
+      setHasBiometric(true);
+      setStatusMessage('Biometrik perangkat (WebAuthn) aktif sebagai pelengkap PIN.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal mengaktifkan biometrik');
     }
   }
 
@@ -396,29 +438,42 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
           </div>
 
           {pinMode === 'idle' ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setErrorMessage(null);
-                  setStatusMessage(null);
-                  setPinMode('set');
-                }}
-                className="pressable card-surface min-h-[44px] flex-1 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text)]"
-              >
-                {hasPin ? 'Ubah PIN' : 'Aktifkan PIN 6 Digit'}
-              </button>
-              {hasPin && (
+            <div className="space-y-2">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setErrorMessage(null);
                     setStatusMessage(null);
-                    setPinMode('disable');
+                    setPinMode('set');
                   }}
-                  className="pressable min-h-[44px] rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm font-medium text-[var(--danger)]"
+                  className="pressable card-surface min-h-[44px] flex-1 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text)]"
                 >
-                  Nonaktifkan
+                  {hasPin ? 'Ubah PIN' : 'Aktifkan PIN 6 Digit'}
+                </button>
+                {hasPin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMessage(null);
+                      setStatusMessage(null);
+                      setPinMode('disable');
+                    }}
+                    className="pressable min-h-[44px] rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-sm font-medium text-[var(--danger)]"
+                  >
+                    Nonaktifkan
+                  </button>
+                )}
+              </div>
+              {hasPin && biometricAvailable && (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleBiometric()}
+                  className="pressable card-surface min-h-[44px] w-full rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent)]"
+                >
+                  {hasBiometric
+                    ? 'Nonaktifkan Biometrik (WebAuthn)'
+                    : 'Aktifkan Biometrik Perangkat (WebAuthn)'}
                 </button>
               )}
             </div>

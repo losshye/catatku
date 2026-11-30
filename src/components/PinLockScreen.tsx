@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { resetAllLocalData } from '../db/security.repo';
+import { getBiometricCredentialId, resetAllLocalData } from '../db/security.repo';
+import { verifyLocalBiometricCredential } from '../domain/biometric';
 import { type PinRecord, verifyPin } from '../domain/pin';
 
 interface PinLockScreenProps {
@@ -15,6 +16,23 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   const [error, setError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [confirmResetStep, setConfirmResetStep] = useState(0);
+  const biometricId = getBiometricCredentialId();
+
+  async function handleBiometricUnlock() {
+    if (!biometricId || isVerifying) return;
+    setIsVerifying(true);
+    setError(null);
+    try {
+      const result = await verifyLocalBiometricCredential(biometricId);
+      if (result.ok) {
+        onUnlocked();
+      } else if (!result.cancelled) {
+        setError('Verifikasi biometrik gagal. Gunakan PIN 6 digit.');
+      }
+    } finally {
+      setIsVerifying(false);
+    }
+  }
 
   async function handleDigit(ch: string) {
     if (isVerifying || digits.length >= 6) return;
@@ -128,7 +146,17 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           </button>
         </div>
 
-        <div className="pt-2">
+        <div className="pt-2 space-y-2">
+          {biometricId && (
+            <button
+              type="button"
+              disabled={isVerifying}
+              onClick={() => void handleBiometricUnlock()}
+              className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent-soft)] px-4 text-xs font-semibold text-[var(--accent)] disabled:opacity-50"
+            >
+              Buka dengan Biometrik
+            </button>
+          )}
           {confirmResetStep === 0 ? (
             <button
               type="button"

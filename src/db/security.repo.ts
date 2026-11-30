@@ -2,6 +2,7 @@ import { hashPin, type PinRecord } from '../domain/pin';
 import { type CatatkuDB, db, seedInitialData } from './database';
 
 const PIN_STORAGE_KEY = 'catatku:pin:v1';
+const BIOMETRIC_STORAGE_KEY = 'catatku:biometric:v1';
 
 function getSafeStorage(): Storage | null {
   if (typeof window === 'undefined') return null;
@@ -51,6 +52,26 @@ export async function savePin(pin: string): Promise<PinRecord> {
 export function removePin(): void {
   const storage = getSafeStorage();
   storage?.removeItem(PIN_STORAGE_KEY);
+  storage?.removeItem(BIOMETRIC_STORAGE_KEY);
+}
+
+export function getBiometricCredentialId(): string | null {
+  const storage = getSafeStorage();
+  const value = storage?.getItem(BIOMETRIC_STORAGE_KEY);
+  return value && value.trim().length > 0 ? value : null;
+}
+
+export function saveBiometricCredentialId(credentialId: string): void {
+  const storage = getSafeStorage();
+  if (!storage) {
+    throw new Error('Penyimpanan lokal tidak tersedia');
+  }
+  storage.setItem(BIOMETRIC_STORAGE_KEY, credentialId);
+}
+
+export function removeBiometricCredentialId(): void {
+  const storage = getSafeStorage();
+  storage?.removeItem(BIOMETRIC_STORAGE_KEY);
 }
 
 export async function resetAllLocalData(database: CatatkuDB = db): Promise<void> {
