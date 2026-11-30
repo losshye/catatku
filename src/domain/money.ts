@@ -45,3 +45,10 @@ export function formatRupiah(
   }
   return `Rp ${digits}`;
 }
+
+export function parseRupiahDigits(raw: string): number {
+  const cleaned = raw.replace(/[^\d]/g, '');
+  if (!cleaned) return 0;
+  const parsed = Number(cleaned);
+  return Number.isSafeInteger(parsed) ? parsed : 0;
+}

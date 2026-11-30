@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertValidRupiah, formatRupiah } from '../../src/domain/money';
+import { assertValidRupiah, formatRupiah, parseRupiahDigits } from '../../src/domain/money';
 
 describe('money domain', () => {
   it('formats rupiah with dot thousand separators', () => {
@@ -28,5 +28,11 @@ describe('money domain', () => {
     expect(assertValidRupiah(0, { allowZero: true })).toBe(0);
     expect(assertValidRupiah(-10000, { allowNegative: true })).toBe(-10000);
     expect(() => assertValidRupiah(-1000.25, { allowNegative: true })).toThrow();
+  });
+
+  it('parses rupiah digit strings safely into integers', () => {
+    expect(parseRupiahDigits('Rp 125.000')).toBe(125000);
+    expect(parseRupiahDigits('')).toBe(0);
+    expect(parseRupiahDigits('abc')).toBe(0);
   });
 });

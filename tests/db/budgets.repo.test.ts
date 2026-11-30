@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   copyBudgetsFromPreviousMonth,
   deleteBudget,
-  listBudgetsByMonth,
   upsertBudget,
 } from '../../src/db/budgets.repo';
 import { CatatkuDB, seedInitialData } from '../../src/db/database';
+import { deriveBudgetReadModel, loadLedgerSnapshot } from '../../src/db/ledger';
 
 describe('budgets repository', () => {
   let testDb: CatatkuDB;
@@ -54,12 +54,14 @@ describe('budgets repository', () => {
     const copied = await copyBudgetsFromPreviousMonth('2026-12', testDb);
     expect(copied).toHaveLength(2);
 
-    const decBudgets = await listBudgetsByMonth('2026-12', testDb);
-    expect(decBudgets).toHaveLength(2);
-    expect(decBudgets.find((b) => b.categoryId === 'cat-makan')?.limitAmount).toBe(500000);
+    const snapDec = await loadLedgerSnapshot(testDb);
+    const decModel = deriveBudgetReadModel(snapDec, '2026-12');
+    expect(decModel.progressList).toHaveLength(2);
+    expect(decModel.progressList.find((b) => b.budget.categoryId === 'cat-makan')?.budget.limitAmount).toBe(500000);
 
     // Deleting works cleanly
-    await deleteBudget(decBudgets[0].id, testDb);
-    expect(await listBudgetsByMonth('2026-12', testDb)).toHaveLength(1);
+    await deleteBudget(decModel.progressList[0].budget.id, testDb);
+    const afterDelete = await loadLedgerSnapshot(testDb);
+    expect(deriveBudgetReadModel(afterDelete, '2026-12').progressList).toHaveLength(1);
   });
 });

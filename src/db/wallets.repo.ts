@@ -14,10 +14,6 @@ export interface UpdateWalletPatch {
   initialBalance?: number;
 }
 
-export async function listWallets(database: CatatkuDB = db): Promise<Wallet[]> {
-  return database.wallets.orderBy('createdAt').toArray();
-}
-
 export async function createWallet(
   input: CreateWalletInput,
   database: CatatkuDB = db,

@@ -7,10 +7,6 @@ export interface CreateCategoryInput {
   type: 'expense' | 'income';
 }
 
-export async function listCategories(database: CatatkuDB = db): Promise<Category[]> {
-  return database.categories.orderBy('createdAt').toArray();
-}
-
 export async function createCategory(
   input: CreateCategoryInput,
   database: CatatkuDB = db,

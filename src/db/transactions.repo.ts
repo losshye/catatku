@@ -1,8 +1,21 @@
+import { computeBudgetProgress } from '../domain/budget';
+import { toMonthKey } from '../domain/date';
 import { type NewTransactionInput, validateTransactionInput } from '../domain/transaction';
 import type { Transaction } from '../domain/types';
 import { type CatatkuDB, db } from './database';
 
 const LAST_WALLET_KEY = 'catatku:lastWalletId';
+
+export interface BudgetAlert {
+  categoryName: string;
+  percent: number;
+  status: 'warning' | 'exceeded';
+}
+
+export interface TransactionWriteResult {
+  transaction: Transaction;
+  budgetAlert: BudgetAlert | null;
+}
 
 export function getLastUsedWalletId(): string | null {
   try {
@@ -25,10 +38,48 @@ export function setLastUsedWalletId(walletId: string): void {
   }
 }
 
+async function evaluateBudgetAlert(
+  tx: Transaction,
+  database: CatatkuDB,
+): Promise<BudgetAlert | null> {
+  if (tx.type !== 'expense' || !tx.categoryId) {
+    return null;
+  }
+
+  const txMonth = toMonthKey(tx.date);
+  const matchingBudget = await database.budgets
+    .where('[categoryId+month]')
+    .equals([tx.categoryId, txMonth])
+    .first();
+
+  if (!matchingBudget) {
+    return null;
+  }
+
+  const allTransactions = await database.transactions.toArray();
+  const progress = computeBudgetProgress(matchingBudget, allTransactions);
+  if (progress.status === 'normal') {
+    return null;
+  }
+
+  const category = await database.categories.get(tx.categoryId);
+  return {
+    categoryName: category?.name ?? 'Kategori',
+    percent: progress.percent,
+    status: progress.status,
+  };
+}
+
+export function formatBudgetAlertMessage(alert: BudgetAlert): string {
+  return alert.status === 'exceeded'
+    ? `Peringatan: anggaran ${alert.categoryName} sudah mencapai ${alert.percent}% (melebihi batas).`
+    : `Peringatan: anggaran ${alert.categoryName} sudah terpakai ${alert.percent}%.`;
+}
+
 export async function addTransaction(
   input: NewTransactionInput,
   database: CatatkuDB = db,
-): Promise<Transaction> {
+): Promise<TransactionWriteResult> {
   const valid = validateTransactionInput(input);
   const tx: Transaction = {
     id: `tx-${crypto.randomUUID()}`,
@@ -36,30 +87,51 @@ export async function addTransaction(
     createdAt: Date.now(),
   };
 
-  await database.transactions.put(tx);
+  const budgetAlert = await database.transaction(
+    'rw',
+    database.transactions,
+    database.budgets,
+    database.categories,
+    async () => {
+      await database.transactions.put(tx);
+      return evaluateBudgetAlert(tx, database);
+    },
+  );
+
   setLastUsedWalletId(tx.walletId);
-  return tx;
+  return { transaction: tx, budgetAlert };
 }
 
 export async function updateTransaction(
   id: string,
   patch: NewTransactionInput,
   database: CatatkuDB = db,
-): Promise<Transaction> {
-  const existing = await database.transactions.get(id);
-  if (!existing) {
-    throw new Error('Transaksi tidak ditemukan.');
-  }
-
+): Promise<TransactionWriteResult> {
   const valid = validateTransactionInput(patch);
-  const updated: Transaction = {
-    ...existing,
-    ...valid,
-  };
 
-  await database.transactions.put(updated);
-  setLastUsedWalletId(updated.walletId);
-  return updated;
+  const result = await database.transaction(
+    'rw',
+    database.transactions,
+    database.budgets,
+    database.categories,
+    async () => {
+      const existing = await database.transactions.get(id);
+      if (!existing) {
+        throw new Error('Transaksi tidak ditemukan.');
+      }
+
+      const updated: Transaction = {
+        ...existing,
+        ...valid,
+      };
+      await database.transactions.put(updated);
+      const budgetAlert = await evaluateBudgetAlert(updated, database);
+      return { transaction: updated, budgetAlert };
+    },
+  );
+
+  setLastUsedWalletId(result.transaction.walletId);
+  return result;
 }
 
 export async function deleteTransaction(

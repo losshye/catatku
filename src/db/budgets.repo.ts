@@ -9,13 +9,6 @@ export interface UpsertBudgetInput {
   limitAmount: number;
 }
 
-export async function listBudgetsByMonth(
-  month: string,
-  database: CatatkuDB = db,
-): Promise<Budget[]> {
-  return database.budgets.where('month').equals(month).toArray();
-}
-
 export async function upsertBudget(
   input: UpsertBudgetInput,
   database: CatatkuDB = db,
@@ -59,13 +52,13 @@ export async function copyBudgetsFromPreviousMonth(
   targetMonth: string,
   database: CatatkuDB = db,
 ): Promise<Budget[]> {
-  const existingTarget = await listBudgetsByMonth(targetMonth, database);
+  const existingTarget = await database.budgets.where('month').equals(targetMonth).toArray();
   if (existingTarget.length > 0) {
     return existingTarget;
   }
 
   const prevMonth = getPreviousMonthKey(targetMonth);
-  const prevBudgets = await listBudgetsByMonth(prevMonth, database);
+  const prevBudgets = await database.budgets.where('month').equals(prevMonth).toArray();
   if (prevBudgets.length === 0) {
     return [];
   }

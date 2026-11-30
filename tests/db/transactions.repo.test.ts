@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { upsertBudget } from '../../src/db/budgets.repo';
 import { CatatkuDB, DEFAULT_WALLET_ID, seedInitialData } from '../../src/db/database';
 import {
   addTransaction,
@@ -27,7 +28,7 @@ describe('transactions repository', () => {
       testDb,
     );
 
-    const created = await addTransaction(
+    const { transaction: created } = await addTransaction(
       {
         type: 'expense',
         amount: 50000,
@@ -73,5 +74,99 @@ describe('transactions repository', () => {
     txs = await testDb.transactions.toArray();
     balances = computeAllWalletBalances(wallets, txs);
     expect(balances.get(bank.id)).toBe(425000);
+  });
+
+  it('evaluates 80% warning and 100% exceeded budget alerts atomically on add and update', async () => {
+    await upsertBudget({ categoryId: 'cat-makan', month: '2026-11', limitAmount: 100000 }, testDb);
+    await upsertBudget({ categoryId: 'cat-makan', month: '2026-10', limitAmount: 200000 }, testDb);
+
+    // Below 80% -> null alert
+    const first = await addTransaction(
+      {
+        type: 'expense',
+        amount: 50000,
+        categoryId: 'cat-makan',
+        walletId: DEFAULT_WALLET_ID,
+        toWalletId: null,
+        date: '2026-11-10',
+        note: '',
+      },
+      testDb,
+    );
+    expect(first.budgetAlert).toBeNull();
+
+    // Crosses 80% -> warning alert
+    const second = await addTransaction(
+      {
+        type: 'expense',
+        amount: 35000,
+        categoryId: 'cat-makan',
+        walletId: DEFAULT_WALLET_ID,
+        toWalletId: null,
+        date: '2026-11-15',
+        note: '',
+      },
+      testDb,
+    );
+    expect(second.budgetAlert).toEqual({
+      categoryName: 'Makan',
+      percent: 85,
+      status: 'warning',
+    });
+
+    // Editing expense pushes over 100% -> exceeded alert
+    const edited = await updateTransaction(
+      second.transaction.id,
+      {
+        type: 'expense',
+        amount: 60000,
+        categoryId: 'cat-makan',
+        walletId: DEFAULT_WALLET_ID,
+        toWalletId: null,
+        date: '2026-11-15',
+        note: 'Revised',
+      },
+      testDb,
+    );
+    expect(edited.budgetAlert).toEqual({
+      categoryName: 'Makan',
+      percent: 110,
+      status: 'exceeded',
+    });
+
+    // Backdated expense checks October budget (200k), not November (100k)
+    const backdated = await addTransaction(
+      {
+        type: 'expense',
+        amount: 160000,
+        categoryId: 'cat-makan',
+        walletId: DEFAULT_WALLET_ID,
+        toWalletId: null,
+        date: '2026-10-20',
+        note: 'Oktober',
+      },
+      testDb,
+    );
+    expect(backdated.budgetAlert).toEqual({
+      categoryName: 'Makan',
+      percent: 80,
+      status: 'warning',
+    });
+
+    // Transfer never triggers budget alert
+    const bank = await createWallet({ name: 'BCA', type: 'bank', initialBalance: 500000 }, testDb);
+    const transfer = await addTransaction(
+      {
+        type: 'transfer',
+        amount: 200000,
+        categoryId: null,
+        walletId: bank.id,
+        toWalletId: DEFAULT_WALLET_ID,
+        date: '2026-11-20',
+        note: '',
+      },
+      testDb,
+    );
+    expect(transfer.budgetAlert).toBeNull();
   });
 });

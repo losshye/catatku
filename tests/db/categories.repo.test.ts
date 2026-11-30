@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createCategory,
   deleteCategoryIfUnused,
-  listCategories,
   renameCategory,
   setCategoryHidden,
 } from '../../src/db/categories.repo';
 import { CatatkuDB, DEFAULT_WALLET_ID, seedInitialData } from '../../src/db/database';
+import { loadLedgerSnapshot } from '../../src/db/ledger';
 
 describe('categories repository', () => {
   let testDb: CatatkuDB;
@@ -37,7 +37,7 @@ describe('categories repository', () => {
     const shown = await setCategoryHidden(created.id, false, testDb);
     expect(shown.isHidden).toBe(false);
 
-    const all = await listCategories(testDb);
+    const { categories: all } = await loadLedgerSnapshot(testDb);
     expect(all).toHaveLength(10);
   });
 

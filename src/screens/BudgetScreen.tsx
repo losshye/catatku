@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import {
@@ -6,9 +5,7 @@ import {
   deleteBudget,
   upsertBudget,
 } from '../db/budgets.repo';
-import { db } from '../db/database';
-import { computeBudgetProgress } from '../domain/budget';
-import { filterExpenseCategories } from '../domain/category';
+import { deriveBudgetReadModel } from '../db/ledger';
 import {
   formatMonthLabel,
   getNextMonthKey,
@@ -16,7 +13,8 @@ import {
   toLocalDateString,
   toMonthKey,
 } from '../domain/date';
-import { formatRupiah } from '../domain/money';
+import { formatRupiah, parseRupiahDigits } from '../domain/money';
+import { useLedgerSnapshot } from '../hooks/useLedger';
 
 export function BudgetScreen() {
   const [month, setMonth] = useState<string>(() => toMonthKey(toLocalDateString()));
@@ -24,35 +22,26 @@ export function BudgetScreen() {
   const [limitText, setLimitText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
-  const categories = useLiveQuery(() => db.categories.orderBy('createdAt').toArray(), []) ?? [];
-  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? [];
-  const budgets = useLiveQuery(() => db.budgets.where('month').equals(month).toArray(), [month]) ?? [];
-
-  const prevMonth = getPreviousMonthKey(month);
-  const prevMonthBudgets =
-    useLiveQuery(() => db.budgets.where('month').equals(prevMonth).toArray(), [prevMonth]) ?? [];
-
-  const expenseCategories = filterExpenseCategories(categories);
-  const categoriesById = new Map(categories.map((c) => [c.id, c]));
+  const snapshot = useLedgerSnapshot();
+  const { progressList, hasPreviousMonthBudgets, expenseCategories } = deriveBudgetReadModel(
+    snapshot,
+    month,
+  );
 
   const effectiveCategoryId =
     expenseCategories.some((c) => c.id === categoryId)
       ? categoryId
       : (expenseCategories[0]?.id ?? '');
 
-  const progressList = budgets.map((b) => computeBudgetProgress(b, transactions));
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const cleaned = limitText.replace(/[^\d]/g, '');
-    const amount = cleaned ? Number(cleaned) : 0;
 
     try {
       await upsertBudget({
         categoryId: effectiveCategoryId,
         month,
-        limitAmount: amount,
+        limitAmount: parseRupiahDigits(limitText),
       });
       setLimitText('');
     } catch (err) {
@@ -97,7 +86,7 @@ export function BudgetScreen() {
           <p className="text-sm text-[var(--text-muted)]">
             Belum ada anggaran untuk {formatMonthLabel(month)}.
           </p>
-          {prevMonthBudgets.length > 0 && (
+          {hasPreviousMonthBudgets && (
             <button
               type="button"
               onClick={() => void handleCopyPrevious()}
@@ -110,7 +99,7 @@ export function BudgetScreen() {
       ) : (
         <ul className="space-y-3">
           {progressList.map((item) => {
-            const cat = categoriesById.get(item.budget.categoryId);
+            const cat = snapshot.categoriesById.get(item.budget.categoryId);
             const barScale = Math.min(1, Math.max(0, item.percent / 100));
             const barColor =
               item.status === 'exceeded'
@@ -123,7 +112,7 @@ export function BudgetScreen() {
               <li key={item.budget.id} className="card-surface rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--text)]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--text-muted)]">
                       <CategoryIcon icon={cat?.icon ?? '🏷️'} />
                     </span>
                     <div className="min-w-0">

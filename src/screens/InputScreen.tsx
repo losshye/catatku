@@ -1,15 +1,17 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CategorySheet } from '../components/CategorySheet';
 import { Keypad } from '../components/Keypad';
-import { db } from '../db/database';
-import { addTransaction, getLastUsedWalletId } from '../db/transactions.repo';
-import { computeBudgetProgress } from '../domain/budget';
-import { toLocalDateString, toMonthKey } from '../domain/date';
+import {
+  addTransaction,
+  formatBudgetAlertMessage,
+  getLastUsedWalletId,
+} from '../db/transactions.repo';
+import { toLocalDateString } from '../domain/date';
 import { formatRupiah } from '../domain/money';
 import { rankFavoriteCategories } from '../domain/transaction';
 import type { TransactionType } from '../domain/types';
+import { useLedgerSnapshot } from '../hooks/useLedger';
 
 interface InputScreenProps {
   onSaved?: (message: string) => void;
@@ -22,9 +24,7 @@ const TX_TABS: Array<{ key: TransactionType; label: string }> = [
 ];
 
 export function InputScreen({ onSaved }: InputScreenProps) {
-  const wallets = useLiveQuery(() => db.wallets.orderBy('createdAt').toArray(), []) ?? [];
-  const categories = useLiveQuery(() => db.categories.orderBy('createdAt').toArray(), []) ?? [];
-  const transactions = useLiveQuery(() => db.transactions.toArray(), []) ?? [];
+  const { wallets, categories, transactions } = useLedgerSnapshot();
 
   const [txType, setTxType] = useState<TransactionType>('expense');
   const [digits, setDigits] = useState('');
@@ -56,7 +56,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
     setFeedback(null);
 
     try {
-      const savedTx = await addTransaction({
+      const { budgetAlert } = await addTransaction({
         type: txType,
         amount: parsedAmount,
         categoryId: txType === 'transfer' ? null : selectedCategoryId,
@@ -66,28 +66,12 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         note,
       });
 
-      let msg =
+      const baseMsg =
         txType === 'transfer'
           ? `Transfer ${formatRupiah(parsedAmount)} tersimpan.`
           : `${txType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatRupiah(parsedAmount)} tersimpan.`;
 
-      if (savedTx.type === 'expense' && savedTx.categoryId) {
-        const txMonth = toMonthKey(savedTx.date);
-        const matchingBudget = await db.budgets
-          .where('[categoryId+month]')
-          .equals([savedTx.categoryId, txMonth])
-          .first();
-        if (matchingBudget) {
-          const allTxs = await db.transactions.toArray();
-          const progress = computeBudgetProgress(matchingBudget, allTxs);
-          const catName = categories.find((c) => c.id === savedTx.categoryId)?.name ?? 'Kategori';
-          if (progress.status === 'exceeded') {
-            msg += ` Peringatan: anggaran ${catName} sudah mencapai ${progress.percent}% (melebihi batas).`;
-          } else if (progress.status === 'warning') {
-            msg += ` Peringatan: anggaran ${catName} sudah terpakai ${progress.percent}%.`;
-          }
-        }
-      }
+      const msg = budgetAlert ? `${baseMsg} ${formatBudgetAlertMessage(budgetAlert)}` : baseMsg;
 
       setDigits('');
       setNote('');
@@ -155,9 +139,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       {txType !== 'transfer' && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-[var(--text-secondary)]">
-              Kategori
-            </h2>
+            <h2 className="text-sm font-medium text-[var(--text-secondary)]">Kategori</h2>
             <button
               type="button"
               onClick={() => setCategorySheetOpen(true)}

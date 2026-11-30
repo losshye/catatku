@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CatatkuDB, DEFAULT_WALLET_ID, seedInitialData } from '../../src/db/database';
-import { createWallet, listWallets, updateWallet } from '../../src/db/wallets.repo';
+import { loadLedgerSnapshot } from '../../src/db/ledger';
+import { createWallet, updateWallet } from '../../src/db/wallets.repo';
 
 describe('wallets repository', () => {
   let testDb: CatatkuDB;
@@ -18,7 +19,7 @@ describe('wallets repository', () => {
     await createWallet({ name: 'BCA', type: 'bank', initialBalance: 1000000 }, testDb);
     await createWallet({ name: 'GoPay', type: 'ewallet', initialBalance: 250000 }, testDb);
 
-    const wallets = await listWallets(testDb);
+    const { wallets } = await loadLedgerSnapshot(testDb);
     expect(wallets).toHaveLength(3);
     expect(wallets.map((w) => w.name)).toEqual(['Tunai', 'BCA', 'GoPay']);
   });
