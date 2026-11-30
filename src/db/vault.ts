@@ -7,9 +7,11 @@ import {
 import type {
   Budget,
   Category,
+  DebtRecord,
   RecurringRule,
   SavingsGoal,
   Transaction,
+  TransactionBookmark,
   Wallet,
 } from '../domain/types';
 import {
@@ -32,6 +34,8 @@ export interface VaultData {
   budgets: Budget[];
   recurring: RecurringRule[];
   savingsGoals: SavingsGoal[];
+  bookmarks: TransactionBookmark[];
+  debts: DebtRecord[];
 }
 
 interface VaultHeaderV2 {
@@ -127,15 +131,18 @@ export async function hasRecoveryKeyConfigured(database: CatatkuDB = db): Promis
 }
 
 export async function readPlaintextTables(database: CatatkuDB = db): Promise<VaultData> {
-  const [wallets, categories, transactions, budgets, recurring, savingsGoals] = await Promise.all([
-    database.wallets.orderBy('createdAt').toArray(),
-    database.categories.orderBy('createdAt').toArray(),
-    database.transactions.toArray(),
-    database.budgets.toArray(),
-    database.recurring.orderBy('createdAt').toArray(),
-    database.savingsGoals.orderBy('targetDate').toArray(),
-  ]);
-  return { wallets, categories, transactions, budgets, recurring, savingsGoals };
+  const [wallets, categories, transactions, budgets, recurring, savingsGoals, bookmarks, debts] =
+    await Promise.all([
+      database.wallets.orderBy('createdAt').toArray(),
+      database.categories.orderBy('createdAt').toArray(),
+      database.transactions.toArray(),
+      database.budgets.toArray(),
+      database.recurring.orderBy('createdAt').toArray(),
+      database.savingsGoals.orderBy('targetDate').toArray(),
+      database.bookmarks.orderBy('createdAt').toArray(),
+      database.debts.orderBy('createdAt').toArray(),
+    ]);
+  return { wallets, categories, transactions, budgets, recurring, savingsGoals, bookmarks, debts };
 }
 
 export async function clearPlaintextTables(database: CatatkuDB = db): Promise<void> {
@@ -148,6 +155,8 @@ export async function clearPlaintextTables(database: CatatkuDB = db): Promise<vo
       database.budgets,
       database.recurring,
       database.savingsGoals,
+      database.bookmarks,
+      database.debts,
     ],
     async () => {
       await Promise.all([
@@ -157,6 +166,8 @@ export async function clearPlaintextTables(database: CatatkuDB = db): Promise<vo
         database.budgets.clear(),
         database.recurring.clear(),
         database.savingsGoals.clear(),
+        database.bookmarks.clear(),
+        database.debts.clear(),
       ]);
     },
   );
@@ -172,6 +183,8 @@ async function restorePlaintextTables(data: VaultData, database: CatatkuDB = db)
       database.budgets,
       database.recurring,
       database.savingsGoals,
+      database.bookmarks,
+      database.debts,
     ],
     async () => {
       await Promise.all([
@@ -181,6 +194,8 @@ async function restorePlaintextTables(data: VaultData, database: CatatkuDB = db)
         database.budgets.clear(),
         database.recurring.clear(),
         database.savingsGoals.clear(),
+        database.bookmarks.clear(),
+        database.debts.clear(),
       ]);
       await Promise.all([
         database.wallets.bulkPut(data.wallets),
@@ -189,6 +204,8 @@ async function restorePlaintextTables(data: VaultData, database: CatatkuDB = db)
         database.budgets.bulkPut(data.budgets),
         database.recurring.bulkPut(data.recurring),
         database.savingsGoals.bulkPut(data.savingsGoals),
+        database.bookmarks.bulkPut(data.bookmarks ?? []),
+        database.debts.bulkPut(data.debts ?? []),
       ]);
     },
   );
@@ -400,7 +417,17 @@ export async function readActiveVaultData(database: CatatkuDB = db): Promise<Vau
         const dotIdx = entry.payload.indexOf('.');
         return dotIdx > 0 ? entry.payload.slice(dotIdx + 1) : '';
       })();
-  return decryptVaultData<VaultData>(session.key, cipher);
+  const decrypted = await decryptVaultData<Partial<VaultData>>(session.key, cipher);
+  return {
+    wallets: decrypted.wallets ?? [],
+    categories: decrypted.categories ?? [],
+    transactions: decrypted.transactions ?? [],
+    budgets: decrypted.budgets ?? [],
+    recurring: decrypted.recurring ?? [],
+    savingsGoals: decrypted.savingsGoals ?? [],
+    bookmarks: decrypted.bookmarks ?? [],
+    debts: decrypted.debts ?? [],
+  };
 }
 
 export async function mutateActiveVaultData<T>(

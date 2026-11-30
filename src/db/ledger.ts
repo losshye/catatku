@@ -11,9 +11,11 @@ import { computeMonthlySummary, type MonthlySummary } from '../domain/transactio
 import type {
   Budget,
   Category,
+  DebtRecord,
   RecurringRule,
   SavingsGoal,
   Transaction,
+  TransactionBookmark,
   Wallet,
 } from '../domain/types';
 import { computeAllWalletBalances } from '../domain/wallet';
@@ -27,6 +29,8 @@ export interface LedgerSnapshot {
   budgets: Budget[];
   recurring: RecurringRule[];
   savingsGoals: SavingsGoal[];
+  bookmarks: TransactionBookmark[];
+  debts: DebtRecord[];
   walletsById: Map<string, Wallet>;
   categoriesById: Map<string, Category>;
   balances: Map<string, number>;
@@ -40,10 +44,18 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
 }
 
 export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<LedgerSnapshot> {
-  const { wallets, categories, transactions: rawTransactions, budgets, recurring, savingsGoals } =
-    getActiveVaultKey(database)
-      ? await readActiveVaultData(database)
-      : await readPlaintextTables(database);
+  const {
+    wallets,
+    categories,
+    transactions: rawTransactions,
+    budgets,
+    recurring,
+    savingsGoals,
+    bookmarks,
+    debts,
+  } = getActiveVaultKey(database)
+    ? await readActiveVaultData(database)
+    : await readPlaintextTables(database);
 
   const transactions = sortTransactionsNewestFirst(rawTransactions);
   const walletsById = new Map(wallets.map((w) => [w.id, w]));
@@ -61,6 +73,8 @@ export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<Ledg
     budgets,
     recurring,
     savingsGoals,
+    bookmarks,
+    debts,
     walletsById,
     categoriesById,
     balances,

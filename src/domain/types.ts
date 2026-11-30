@@ -72,4 +72,29 @@ export interface SecurityEntry {
   updatedAt: number;
 }
 
+export interface TransactionBookmark {
+  id: string;
+  label: string;
+  type: TransactionType;
+  amount: number;
+  categoryId: string | null;
+  walletId: string;
+  toWalletId: string | null;
+  note: string;
+  createdAt: number;
+}
+
+export type DebtDirection = 'lent' | 'borrowed';
+
+export interface DebtRecord {
+  id: string;
+  personName: string;
+  direction: DebtDirection;
+  totalAmount: number;
+  paidAmount: number;
+  dueDate: string | null;
+  note: string;
+  createdAt: number;
+}
+
 export type ScreenKey = 'home' | 'input' | 'budget' | 'history' | 'report';

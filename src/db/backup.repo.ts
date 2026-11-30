@@ -14,6 +14,8 @@ export async function restoreBackupSnapshot(
       data.budgets = [...payload.budgets];
       data.recurring = [...payload.recurring];
       data.savingsGoals = [...payload.savingsGoals];
+      data.bookmarks = [...payload.bookmarks];
+      data.debts = [...payload.debts];
     });
     return;
   }
@@ -27,6 +29,8 @@ export async function restoreBackupSnapshot(
       database.budgets,
       database.recurring,
       database.savingsGoals,
+      database.bookmarks,
+      database.debts,
     ],
     async () => {
       await Promise.all([
@@ -36,6 +40,8 @@ export async function restoreBackupSnapshot(
         database.budgets.clear(),
         database.recurring.clear(),
         database.savingsGoals.clear(),
+        database.bookmarks.clear(),
+        database.debts.clear(),
       ]);
 
       await Promise.all([
@@ -45,6 +51,8 @@ export async function restoreBackupSnapshot(
         database.budgets.bulkPut(payload.budgets),
         database.recurring.bulkPut(payload.recurring),
         database.savingsGoals.bulkPut(payload.savingsGoals),
+        database.bookmarks.bulkPut(payload.bookmarks),
+        database.debts.bulkPut(payload.debts),
       ]);
     },
   );

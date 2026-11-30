@@ -3,6 +3,7 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { CategorySheet } from '../components/CategorySheet';
 import { Keypad } from '../components/Keypad';
 import { ReceiptScanSheet } from '../components/ReceiptScanSheet';
+import { createBookmark, deleteBookmark } from '../db/bookmarks.repo';
 import {
   addTransaction,
   formatBudgetAlertMessage,
@@ -25,7 +26,7 @@ const TX_TABS: Array<{ key: TransactionType; label: string }> = [
 ];
 
 export function InputScreen({ onSaved }: InputScreenProps) {
-  const { wallets, categories, transactions } = useLedgerSnapshot();
+  const { wallets, categories, transactions, bookmarks } = useLedgerSnapshot();
 
   const [txType, setTxType] = useState<TransactionType>('expense');
   const [digits, setDigits] = useState('');
@@ -115,6 +116,42 @@ export function InputScreen({ onSaved }: InputScreenProps) {
           </button>
         ))}
       </div>
+
+      {bookmarks.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Bookmark transaksi cepat">
+          {bookmarks.slice(0, 6).map((bm) => (
+            <div
+              key={bm.id}
+              className="card-surface flex shrink-0 items-center rounded-full pl-2.5 pr-1 py-1 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setTxType(bm.type);
+                  setDigits(String(bm.amount));
+                  setSelectedCategoryId(bm.categoryId);
+                  setSelectedWalletId(bm.walletId);
+                  if (bm.toWalletId) setToWalletId(bm.toWalletId);
+                  setNote(bm.note);
+                  setDate(toLocalDateString());
+                  setError(null);
+                }}
+                className="font-medium text-[var(--text)] pr-1.5"
+              >
+                ★ {bm.label} · {formatRupiah(bm.amount)}
+              </button>
+              <button
+                type="button"
+                aria-label={`Hapus bookmark ${bm.label}`}
+                onClick={() => void deleteBookmark(bm.id)}
+                className="rounded-full px-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--danger)]"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="card-surface rounded-2xl px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
@@ -346,13 +383,43 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={() => void handleSave()}
-        className="pressable min-h-[52px] w-full rounded-2xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
-      >
-        Simpan
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => void handleSave()}
+          className="pressable min-h-[52px] flex-1 rounded-2xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-hover)]"
+        >
+          Simpan
+        </button>
+        {parsedAmount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const catName =
+                categories.find((c) => c.id === selectedCategoryId)?.name ??
+                (txType === 'transfer' ? 'Transfer' : 'Transaksi');
+              const label = (note.trim() || catName).slice(0, 40);
+              void createBookmark({
+                label,
+                type: txType,
+                amount: parsedAmount,
+                categoryId: txType === 'transfer' ? null : selectedCategoryId,
+                walletId: effectiveWalletId,
+                toWalletId: txType === 'transfer' ? effectiveToWalletId : null,
+                note,
+              })
+                .then(() => setFeedback(`Bookmark "${label}" disimpan.`))
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : 'Gagal menyimpan bookmark.'),
+                );
+            }}
+            aria-label="Simpan sebagai bookmark cepat"
+            className="pressable card-surface min-h-[52px] rounded-2xl px-3.5 text-xs font-semibold text-[var(--accent)]"
+          >
+            ★ Bookmark
+          </button>
+        )}
+      </div>
 
       <CategorySheet
         open={categorySheetOpen}

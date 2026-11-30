@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { createBookmark } from '../db/bookmarks.repo';
 import {
   formatBudgetAlertMessage,
   updateTransaction,
@@ -30,6 +31,7 @@ export function EditTransactionSheet({
   const [date, setDate] = useState(() => transaction?.date ?? '');
   const [note, setNote] = useState(() => transaction?.note ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [bookmarkSaved, setBookmarkSaved] = useState(false);
 
   if (!transaction) return null;
 
@@ -188,12 +190,36 @@ export function EditTransactionSheet({
           </p>
         )}
 
-        <button
-          type="submit"
-          className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
-        >
-          Simpan Perubahan
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            className="pressable min-h-[44px] flex-1 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
+          >
+            Simpan Perubahan
+          </button>
+          <button
+            type="button"
+            disabled={bookmarkSaved}
+            onClick={() => {
+              const catName =
+                categories.find((c) => c.id === categoryId)?.name ??
+                (txType === 'transfer' ? 'Transfer' : 'Transaksi');
+              const label = (note.trim() || catName).slice(0, 40);
+              void createBookmark({
+                label,
+                type: txType,
+                amount: parseRupiahDigits(amountText),
+                categoryId: txType === 'transfer' ? null : categoryId || null,
+                walletId,
+                toWalletId: txType === 'transfer' ? toWalletId || null : null,
+                note,
+              }).then(() => setBookmarkSaved(true));
+            }}
+            className="pressable card-surface min-h-[44px] rounded-xl px-3 text-xs font-semibold text-[var(--accent)] disabled:opacity-60"
+          >
+            {bookmarkSaved ? 'Tersimpan ★' : '★ Bookmark'}
+          </button>
+        </div>
       </form>
     </BottomSheet>
   );

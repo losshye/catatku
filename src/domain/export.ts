@@ -3,10 +3,12 @@ import type {
   Budget,
   Category,
   CategoryType,
+  DebtRecord,
   RecurringFrequency,
   RecurringRule,
   SavingsGoal,
   Transaction,
+  TransactionBookmark,
   TransactionType,
   Wallet,
   WalletType,
@@ -37,6 +39,8 @@ export interface BackupData {
   budgets: Budget[];
   recurring?: RecurringRule[];
   savingsGoals?: SavingsGoal[];
+  bookmarks?: TransactionBookmark[];
+  debts?: DebtRecord[];
 }
 
 export interface BackupPayload {
@@ -48,6 +52,8 @@ export interface BackupPayload {
   budgets: Budget[];
   recurring: RecurringRule[];
   savingsGoals: SavingsGoal[];
+  bookmarks: TransactionBookmark[];
+  debts: DebtRecord[];
 }
 
 export function sanitizeCsvCell(value: string | number): string {
@@ -99,6 +105,8 @@ export function serializeBackupJson(data: BackupData): string {
     budgets: data.budgets,
     recurring: data.recurring ?? [],
     savingsGoals: data.savingsGoals ?? [],
+    bookmarks: data.bookmarks ?? [],
+    debts: data.debts ?? [],
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -267,6 +275,10 @@ export function parseBackupJson(rawText: string): BackupPayload {
   const savingsGoals = Array.isArray(parsed.savingsGoals)
     ? parsed.savingsGoals.map(validateSavingsGoal)
     : [];
+  const bookmarks = Array.isArray(parsed.bookmarks)
+    ? (parsed.bookmarks as TransactionBookmark[])
+    : [];
+  const debts = Array.isArray(parsed.debts) ? (parsed.debts as DebtRecord[]) : [];
 
   if (wallets.length === 0) {
     throw new Error('Backup harus memiliki minimal 1 dompet');
@@ -284,5 +296,7 @@ export function parseBackupJson(rawText: string): BackupPayload {
     budgets,
     recurring,
     savingsGoals,
+    bookmarks,
+    debts,
   };
 }

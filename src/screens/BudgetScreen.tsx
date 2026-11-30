@@ -11,6 +11,9 @@ import {
   createSavingsGoal,
   deleteSavingsGoal,
 } from '../db/savings.repo';
+import { createDebt, deleteDebt, recordDebtPayment } from '../db/debts.repo';
+import { computeDebtSummary } from '../domain/debt';
+import type { DebtDirection } from '../domain/types';
 import {
   formatCycleLabel,
   formatDayLabel,
@@ -26,7 +29,7 @@ import { useCycleStartDay, useLedgerSnapshot } from '../hooks/useLedger';
 export function BudgetScreen() {
   const today = toLocalDateString();
   const cycleStartDay = useCycleStartDay();
-  const [activeTab, setActiveTab] = useState<'budget' | 'savings'>('budget');
+  const [activeTab, setActiveTab] = useState<'budget' | 'savings' | 'debts'>('budget');
   const [month, setMonth] = useState<string>(() => getCycleMonthKey(today, cycleStartDay));
   const [categoryId, setCategoryId] = useState<string>('');
   const [limitText, setLimitText] = useState<string>('');
@@ -39,6 +42,13 @@ export function BudgetScreen() {
   const [deltaByGoalId, setDeltaByGoalId] = useState<Record<string, string>>({});
   const [goalError, setGoalError] = useState<string | null>(null);
 
+  const [debtPerson, setDebtPerson] = useState('');
+  const [debtDirection, setDebtDirection] = useState<DebtDirection>('lent');
+  const [debtAmountText, setDebtAmountText] = useState('');
+  const [debtNote, setDebtNote] = useState('');
+  const [debtPayById, setDebtPayById] = useState<Record<string, string>>({});
+  const [debtError, setDebtError] = useState<string | null>(null);
+
   const snapshot = useLedgerSnapshot();
   const { progressList, hasPreviousMonthBudgets, expenseCategories } = deriveBudgetReadModel(
     snapshot,
@@ -46,6 +56,7 @@ export function BudgetScreen() {
     cycleStartDay,
   );
   const savingsList = snapshot.savingsGoals.map((g) => computeSavingsProgress(g, today));
+  const debtSummary = computeDebtSummary(snapshot.debts);
 
   const effectiveCategoryId =
     expenseCategories.some((c) => c.id === categoryId)
@@ -103,9 +114,38 @@ export function BudgetScreen() {
     }
   }
 
+  async function handleAddDebt(e: FormEvent) {
+    e.preventDefault();
+    setDebtError(null);
+    try {
+      await createDebt({
+        personName: debtPerson,
+        direction: debtDirection,
+        totalAmount: parseRupiahDigits(debtAmountText),
+        note: debtNote,
+      });
+      setDebtPerson('');
+      setDebtAmountText('');
+      setDebtNote('');
+    } catch (err) {
+      setDebtError(err instanceof Error ? err.message : 'Gagal menyimpan catatan hutang.');
+    }
+  }
+
+  async function handleDebtPay(debtId: string, amount?: number) {
+    setDebtError(null);
+    try {
+      const payAmount = amount ?? parseRupiahDigits(debtPayById[debtId] ?? '');
+      await recordDebtPayment(debtId, payAmount);
+      setDebtPayById((prev) => ({ ...prev, [debtId]: '' }));
+    } catch (err) {
+      setDebtError(err instanceof Error ? err.message : 'Nominal pembayaran tidak valid.');
+    }
+  }
+
   return (
     <section className="space-y-5">
-      <div className="no-print grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--surface-muted)] p-1">
+      <div className="no-print grid grid-cols-3 gap-1 rounded-2xl bg-[var(--surface-muted)] p-1">
         <button
           type="button"
           onClick={() => setActiveTab('budget')}
@@ -115,7 +155,7 @@ export function BudgetScreen() {
               : 'text-[var(--text-muted)]'
           }`}
         >
-          Anggaran Bulanan
+          Anggaran
         </button>
         <button
           type="button"
@@ -126,11 +166,202 @@ export function BudgetScreen() {
               : 'text-[var(--text-muted)]'
           }`}
         >
-          Tujuan Tabungan ({savingsList.length})
+          Tabungan ({savingsList.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('debts')}
+          className={`min-h-[44px] rounded-xl text-xs font-semibold transition-colors ${
+            activeTab === 'debts'
+              ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+              : 'text-[var(--text-muted)]'
+          }`}
+        >
+          Hutang ({debtSummary.activeCount})
         </button>
       </div>
 
-      {activeTab === 'savings' ? (
+      {activeTab === 'debts' ? (
+        <div className="space-y-5">
+          <header>
+            <h1 className="text-xl font-semibold tracking-tight">Hutang & Patungan</h1>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Catat piutang patungan dan hutang cicilan terpisah dari grafik pemasukan/pengeluaran.
+            </p>
+          </header>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="card-surface rounded-2xl p-3.5">
+              <p className="text-xs text-[var(--text-muted)]">Piutang (harus ditagih)</p>
+              <p className="tabular-nums mt-1 text-base font-semibold text-[var(--income)]">
+                {formatRupiah(debtSummary.totalLentRemaining)}
+              </p>
+            </div>
+            <div className="card-surface rounded-2xl p-3.5">
+              <p className="text-xs text-[var(--text-muted)]">Hutang (harus dibayar)</p>
+              <p className="tabular-nums mt-1 text-base font-semibold text-[var(--expense)]">
+                {formatRupiah(debtSummary.totalBorrowedRemaining)}
+              </p>
+            </div>
+          </div>
+
+          {snapshot.debts.length === 0 ? (
+            <div className="card-surface rounded-2xl p-5 text-center">
+              <p className="text-sm font-medium text-[var(--text)]">Belum ada catatan hutang/piutang</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Catat patungan teman atau pinjaman di bawah ini.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {snapshot.debts.map((d) => {
+                const remaining = Math.max(0, d.totalAmount - d.paidAmount);
+                const settled = remaining === 0;
+                const percent = Math.min(100, Math.floor((d.paidAmount * 100) / d.totalAmount));
+                return (
+                  <li key={d.id} className="card-surface rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-semibold">{d.personName}</span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                              d.direction === 'lent'
+                                ? 'bg-[var(--income-soft)] text-[var(--income)]'
+                                : 'bg-[var(--expense-soft)] text-[var(--expense)]'
+                            }`}
+                          >
+                            {d.direction === 'lent' ? 'Piutang' : 'Hutang'}
+                          </span>
+                          {settled && (
+                            <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+                              Lunas
+                            </span>
+                          )}
+                        </div>
+                        {d.note && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{d.note}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void deleteDebt(d.id)}
+                        className="min-h-[40px] px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
+                      <div
+                        className="h-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-200 ease-out"
+                        style={{ transform: `scaleX(${percent / 100})` }}
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                      <span className="tabular-nums">
+                        Dibayar {formatRupiah(d.paidAmount)} / {formatRupiah(d.totalAmount)}
+                      </span>
+                      <span className="tabular-nums font-semibold text-[var(--text)]">
+                        {settled ? 'Lunas' : `Sisa ${formatRupiah(remaining)}`}
+                      </span>
+                    </div>
+
+                    {!settled && (
+                      <div className="no-print flex items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={debtPayById[d.id] ?? ''}
+                          onChange={(e) =>
+                            setDebtPayById((prev) => ({
+                              ...prev,
+                              [d.id]: e.target.value.replace(/[^\d]/g, ''),
+                            }))
+                          }
+                          placeholder="Nominal cicil (Rp)"
+                          className="tabular-nums min-h-[40px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleDebtPay(d.id)}
+                          className="pressable card-surface min-h-[40px] rounded-xl px-3 text-xs font-semibold text-[var(--text)]"
+                        >
+                          Cicil
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDebtPay(d.id, remaining)}
+                          className="pressable min-h-[40px] rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-text)]"
+                        >
+                          Lunas
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <form onSubmit={handleAddDebt} className="card-surface rounded-2xl p-4 space-y-3">
+            <h2 className="text-sm font-semibold">Tambah Catatan Hutang / Piutang</h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              {([
+                { key: 'lent', label: 'Piutang (Teman pinjam)' },
+                { key: 'borrowed', label: 'Hutang (Saya pinjam)' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setDebtDirection(opt.key)}
+                  className={`min-h-[40px] rounded-xl px-2 text-xs font-semibold ${
+                    debtDirection === opt.key
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                      : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={debtPerson}
+              onChange={(e) => setDebtPerson(e.target.value)}
+              placeholder="Nama orang (mis. Maya, Budi)"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              value={debtAmountText}
+              onChange={(e) => setDebtAmountText(e.target.value.replace(/[^\d]/g, ''))}
+              placeholder="Nominal total (Rp)"
+              className="tabular-nums min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+            />
+            <input
+              type="text"
+              value={debtNote}
+              onChange={(e) => setDebtNote(e.target.value)}
+              placeholder="Catatan (opsional, mis. Patungan makan)"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+            />
+
+            {debtError && (
+              <p role="alert" className="text-xs text-[var(--danger)]">
+                {debtError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="pressable min-h-[44px] w-full rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-text)]"
+            >
+              Simpan Catatan
+            </button>
+          </form>
+        </div>
+      ) : activeTab === 'savings' ? (
         <div className="space-y-5">
           <header>
             <h1 className="text-xl font-semibold tracking-tight">Tujuan Tabungan</h1>
