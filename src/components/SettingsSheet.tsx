@@ -3,6 +3,7 @@ import { restoreBackupSnapshot } from '../db/backup.repo';
 import type { LedgerSnapshot } from '../db/ledger';
 import { createRecurringRule, deleteRecurringRule } from '../db/recurring.repo';
 import {
+  generateNewRecoveryPhrase,
   loadBiometricCredentialId,
   loadPinRecord,
   removeBiometricCredentialId,
@@ -89,6 +90,8 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinShakeCount, setPinShakeCount] = useState(0);
   const [isSavingPin, setIsSavingPin] = useState(false);
+  const [generatedRecoveryPhrase, setGeneratedRecoveryPhrase] = useState<string | null>(null);
+  const [copiedRecovery, setCopiedRecovery] = useState(false);
 
   const [recFormOpen, setRecFormOpen] = useState(false);
   const [recTitle, setRecTitle] = useState('');
@@ -212,6 +215,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       await removePin();
       setHasPin(false);
       setHasBiometric(false);
+      setGeneratedRecoveryPhrase(null);
       setPinMode('idle');
       setCurrentPinInput('');
       setPinError(null);
@@ -232,19 +236,50 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
 
     setIsSavingPin(true);
     try {
-      await savePin(newPinInput);
+      const { recoveryPhrase } = await savePin(newPinInput);
       setHasPin(true);
       setPinMode('idle');
       setCurrentPinInput('');
       setNewPinInput('');
       setConfirmPinInput('');
       setPinError(null);
-      setStatusMessage('Kunci PIN 6 digit aktif. Aplikasi akan terkunci saat dibuka kembali.');
+      if (recoveryPhrase) {
+        setGeneratedRecoveryPhrase(recoveryPhrase);
+        setCopiedRecovery(false);
+      }
+      setStatusMessage(
+        recoveryPhrase
+          ? 'Kunci PIN aktif. Simpan 12 kata Recovery Key di bawah di luar aplikasi!'
+          : 'PIN berhasil diperbarui.',
+      );
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'Gagal menyimpan PIN');
       setPinShakeCount((c) => c + 1);
     } finally {
       setIsSavingPin(false);
+    }
+  }
+
+  async function handleRotateRecoveryKey() {
+    setStatusMessage(null);
+    setErrorMessage(null);
+    try {
+      const phrase = await generateNewRecoveryPhrase();
+      setGeneratedRecoveryPhrase(phrase);
+      setCopiedRecovery(false);
+      setStatusMessage('Recovery Key baru dibuat. Kode lama tidak berlaku lagi.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal membuat Recovery Key baru');
+    }
+  }
+
+  async function handleCopyRecoveryKey() {
+    if (!generatedRecoveryPhrase) return;
+    try {
+      await navigator.clipboard?.writeText(generatedRecoveryPhrase);
+      setCopiedRecovery(true);
+    } catch {
+      setErrorMessage('Salin manual 12 kata di atas jika clipboard diblokir.');
     }
   }
 
@@ -516,6 +551,48 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                     ? 'Nonaktifkan Biometrik (WebAuthn)'
                     : 'Aktifkan Biometrik Perangkat (WebAuthn)'}
                 </button>
+              )}
+              {hasPin && (
+                <button
+                  type="button"
+                  onClick={() => void handleRotateRecoveryKey()}
+                  className="pressable card-surface min-h-[44px] w-full rounded-xl px-3 py-2 text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Buat Ulang Recovery Key (12 Kata)
+                </button>
+              )}
+              {generatedRecoveryPhrase && (
+                <div className="rounded-xl border border-[var(--warning)] bg-[var(--warning-soft)] p-3 text-xs space-y-2.5">
+                  <p className="font-semibold text-[var(--warning)]">
+                    Simpan Recovery Key (12 Kata) di luar aplikasi!
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    Jika lupa PIN, 12 kata ini dapat membuka brankas tanpa menghapus data.
+                  </p>
+                  <ol className="grid grid-cols-3 gap-1.5 rounded-lg bg-[var(--surface)] p-2 font-mono text-[11px] text-[var(--text)]">
+                    {generatedRecoveryPhrase.split(' ').map((word, idx) => (
+                      <li key={`${idx}-${word}`} className="truncate">
+                        <span className="text-[var(--text-muted)]">{idx + 1}.</span> {word}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyRecoveryKey()}
+                      className="pressable min-h-[40px] flex-1 rounded-lg bg-[var(--accent)] px-3 font-semibold text-[var(--accent-text)]"
+                    >
+                      {copiedRecovery ? 'Tersalin!' : 'Salin 12 Kata'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGeneratedRecoveryPhrase(null)}
+                      className="pressable card-surface min-h-[40px] rounded-lg px-3 font-medium text-[var(--text)]"
+                    >
+                      Sudah Simpan
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           ) : (

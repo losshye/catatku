@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   decryptVaultData,
   deriveVaultKey,
+  deriveWrappingKey,
   encryptVaultData,
+  generateMasterKey,
+  unwrapMasterKey,
+  wrapMasterKey,
 } from '../../src/domain/vaultCrypto';
 
 describe('F11 — AES-256-GCM vault encryption', () => {
@@ -34,5 +38,28 @@ describe('F11 — AES-256-GCM vault encryption', () => {
 
     const tampered = `${encrypted.slice(0, -4)}AAAA`;
     await expect(decryptVaultData(rightKey, tampered)).rejects.toThrow();
+  });
+
+  it('wraps and unwraps a random master key independently with PIN KEK and Recovery KEK', async () => {
+    const masterKey = await generateMasterKey();
+    const pinSalt = new Uint8Array(16).fill(1);
+    const recoverySalt = new Uint8Array(16).fill(2);
+
+    const pinKek = await deriveWrappingKey('112233', pinSalt, 10_000);
+    const recoveryKek = await deriveWrappingKey('apel batu cahaya ...', recoverySalt, 10_000);
+
+    const pinWrapped = await wrapMasterKey(masterKey, pinKek);
+    const recoveryWrapped = await wrapMasterKey(masterKey, recoveryKek);
+
+    const cipher = await encryptVaultData(masterKey, { saldo: 9_999_000 });
+
+    const unwrappedFromPin = await unwrapMasterKey(pinWrapped, pinKek);
+    const unwrappedFromRecovery = await unwrapMasterKey(recoveryWrapped, recoveryKek);
+
+    expect(await decryptVaultData(unwrappedFromPin, cipher)).toEqual({ saldo: 9_999_000 });
+    expect(await decryptVaultData(unwrappedFromRecovery, cipher)).toEqual({ saldo: 9_999_000 });
+
+    const wrongKek = await deriveWrappingKey('999999', pinSalt, 10_000);
+    await expect(unwrapMasterKey(pinWrapped, wrongKek)).rejects.toThrow();
   });
 });

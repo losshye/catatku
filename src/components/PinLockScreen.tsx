@@ -3,11 +3,14 @@ import {
   loadBiometricCredentialId,
   loadPinLockout,
   recordFailedPinAttempt,
+  recoverPinWithPhrase,
   resetAllLocalData,
   verifyAndUnlockWithPin,
 } from '../db/security.repo';
+import { hasRecoveryKeyConfigured } from '../db/vault';
 import { verifyLocalBiometricCredential } from '../domain/biometric';
 import type { PinRecord } from '../domain/pin';
+import { validateRecoveryPhrase } from '../domain/recoveryPhrase';
 
 interface PinLockScreenProps {
   record: PinRecord | null;
@@ -24,6 +27,11 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   const [confirmResetStep, setConfirmResetStep] = useState(0);
   const [shakeCount, setShakeCount] = useState(0);
   const [biometricId, setBiometricId] = useState<string | null>(null);
+  const [hasRecoveryKey, setHasRecoveryKey] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [phraseInput, setPhraseInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
   const [lockUntil, setLockUntil] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -32,9 +40,14 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadBiometricCredentialId(), loadPinLockout()]).then(([id, lockout]) => {
+    void Promise.all([
+      loadBiometricCredentialId(),
+      loadPinLockout(),
+      hasRecoveryKeyConfigured(),
+    ]).then(([id, lockout, hasRecovery]) => {
       if (!active) return;
       setBiometricId(id);
+      setHasRecoveryKey(hasRecovery);
       if (lockout.lockUntil > Date.now()) {
         setLockUntil(lockout.lockUntil);
       }
@@ -115,6 +128,48 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
     setDigits('');
   }
 
+  async function handleRecoverSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (isVerifying || isLockedOut) return;
+    setError(null);
+
+    if (!validateRecoveryPhrase(phraseInput)) {
+      setError('Recovery Key harus berisi tepat 12 kata yang valid.');
+      setShakeCount((c) => c + 1);
+      return;
+    }
+    if (!/^\d{6}$/.test(newPinInput)) {
+      setError(`PIN baru kurang panjang (${newPinInput.length}/6 digit).`);
+      setShakeCount((c) => c + 1);
+      return;
+    }
+    if (newPinInput !== confirmPinInput) {
+      setError('PIN tidak sama. Pastikan kedua PIN 6 digit cocok.');
+      setShakeCount((c) => c + 1);
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const nextRecord = await recoverPinWithPhrase(phraseInput, newPinInput);
+      if (nextRecord) {
+        onUnlocked();
+      } else {
+        const lockout = await recordFailedPinAttempt();
+        setNowMs(Date.now());
+        if (lockout.lockUntil > Date.now()) {
+          setLockUntil(lockout.lockUntil);
+          setError('Terlalu banyak percobaan salah. Tunggu 30 detik.');
+        } else {
+          setError('Recovery Key salah atau tidak cocok.');
+        }
+        setShakeCount((c) => c + 1);
+      }
+    } finally {
+      setIsVerifying(false);
+    }
+  }
+
   async function handleConfirmReset() {
     if (confirmResetStep === 0) {
       setConfirmResetStep(1);
@@ -129,78 +184,155 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
       <div className="w-full max-w-xs space-y-6 text-center">
         <div className="space-y-1">
           <p className="text-xs font-semibold tracking-tight text-[var(--accent)]">Catatku</p>
-          <h1 className="text-xl font-semibold">Masukkan PIN</h1>
+          <h1 className="text-xl font-semibold">
+            {recoveryMode ? 'Pulihkan Brankas' : 'Masukkan PIN'}
+          </h1>
           <p className="text-xs text-[var(--text-muted)]">
-            Masukkan 6 digit PIN untuk membuka brankas catatan keuanganmu.
+            {recoveryMode
+              ? 'Masukkan 12 kata Recovery Key untuk membuka brankas dan mengatur PIN baru.'
+              : 'Masukkan 6 digit PIN untuk membuka brankas catatan keuanganmu.'}
           </p>
         </div>
 
-        <div
-          key={shakeCount}
-          className={`flex justify-center gap-3 ${shakeCount > 0 && error ? 'shake-error' : ''}`}
-          aria-label={`PIN terisi ${digits.length} dari 6 digit`}
-        >
-          {Array.from({ length: 6 }, (_, idx) => (
-            <span
-              key={idx}
-              className={`h-3.5 w-3.5 rounded-full border transition-colors ${
-                idx < digits.length
-                  ? 'border-[var(--accent)] bg-[var(--accent)]'
-                  : 'border-[var(--border-strong)] bg-transparent'
-              }`}
+        {recoveryMode ? (
+          <form
+            key={shakeCount}
+            onSubmit={(e) => void handleRecoverSubmit(e)}
+            className={`space-y-3 text-left ${shakeCount > 0 && error ? 'shake-error' : ''}`}
+          >
+            <textarea
+              rows={3}
+              value={phraseInput}
+              onChange={(e) => {
+                setError(null);
+                setPhraseInput(e.target.value);
+              }}
+              placeholder="Masukkan 12 kata Recovery Key dipisahkan spasi..."
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-3 text-xs leading-relaxed"
             />
-          ))}
-        </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={newPinInput}
+              onChange={(e) => {
+                setError(null);
+                setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              placeholder="PIN baru (6 digit)"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm tabular-nums"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={confirmPinInput}
+              onChange={(e) => {
+                setError(null);
+                setConfirmPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              placeholder="Ulangi PIN baru"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm tabular-nums"
+            />
 
-        {(error || isLockedOut) && (
-          <p role="alert" className="text-xs font-medium text-[var(--danger)]">
-            {isLockedOut
-              ? `Terlalu banyak percobaan salah. Coba lagi dalam ${lockoutRemainingSec} detik.`
-              : error}
-          </p>
+            {(error || isLockedOut) && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {isLockedOut
+                  ? `Terlalu banyak percobaan salah. Coba lagi dalam ${lockoutRemainingSec} detik.`
+                  : error}
+              </p>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={isVerifying || isLockedOut}
+                className="pressable min-h-[44px] flex-1 rounded-xl bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-text)] disabled:opacity-50"
+              >
+                {isVerifying ? 'Memulihkan...' : 'Pulihkan & Simpan PIN'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecoveryMode(false);
+                  setError(null);
+                }}
+                className="pressable card-surface min-h-[44px] rounded-xl px-3 text-sm font-medium text-[var(--text)]"
+              >
+                Kembali
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div
+              key={shakeCount}
+              className={`flex justify-center gap-3 ${shakeCount > 0 && error ? 'shake-error' : ''}`}
+              aria-label={`PIN terisi ${digits.length} dari 6 digit`}
+            >
+              {Array.from({ length: 6 }, (_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-3.5 w-3.5 rounded-full border transition-colors ${
+                    idx < digits.length
+                      ? 'border-[var(--accent)] bg-[var(--accent)]'
+                      : 'border-[var(--border-strong)] bg-transparent'
+                  }`}
+                />
+              ))}
+            </div>
+
+            {(error || isLockedOut) && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {isLockedOut
+                  ? `Terlalu banyak percobaan salah. Coba lagi dalam ${lockoutRemainingSec} detik.`
+                  : error}
+              </p>
+            )}
+
+            <div className="grid grid-cols-3 gap-2.5">
+              {KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={isVerifying || isLockedOut}
+                  onClick={() => handleDigit(key)}
+                  className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
+                >
+                  {key}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={isVerifying || isLockedOut}
+                onClick={handleClear}
+                className="pressable card-surface min-h-[56px] rounded-2xl text-xs font-medium text-[var(--text-muted)] disabled:opacity-50"
+              >
+                Hapus
+              </button>
+              <button
+                type="button"
+                disabled={isVerifying || isLockedOut}
+                onClick={() => handleDigit('0')}
+                className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
+              >
+                0
+              </button>
+              <button
+                type="button"
+                disabled={isVerifying || isLockedOut}
+                onClick={handleBackspace}
+                aria-label="Hapus 1 digit"
+                className="pressable card-surface min-h-[56px] rounded-2xl text-base font-medium text-[var(--text-muted)] disabled:opacity-50"
+              >
+                ⌫
+              </button>
+            </div>
+          </>
         )}
 
-        <div className="grid grid-cols-3 gap-2.5">
-          {KEYS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              disabled={isVerifying || isLockedOut}
-              onClick={() => handleDigit(key)}
-              className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
-            >
-              {key}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={isVerifying || isLockedOut}
-            onClick={handleClear}
-            className="pressable card-surface min-h-[56px] rounded-2xl text-xs font-medium text-[var(--text-muted)] disabled:opacity-50"
-          >
-            Hapus
-          </button>
-          <button
-            type="button"
-            disabled={isVerifying || isLockedOut}
-            onClick={() => handleDigit('0')}
-            className="pressable card-surface min-h-[56px] rounded-2xl text-xl font-semibold tabular-nums disabled:opacity-50"
-          >
-            0
-          </button>
-          <button
-            type="button"
-            disabled={isVerifying || isLockedOut}
-            onClick={handleBackspace}
-            aria-label="Hapus 1 digit"
-            className="pressable card-surface min-h-[56px] rounded-2xl text-base font-medium text-[var(--text-muted)] disabled:opacity-50"
-          >
-            ⌫
-          </button>
-        </div>
-
         <div className="pt-2 space-y-2">
-          {biometricId && (
+          {!recoveryMode && biometricId && (
             <button
               type="button"
               disabled={isVerifying || isLockedOut}
@@ -210,19 +342,31 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
               Buka dengan Biometrik
             </button>
           )}
+          {!recoveryMode && hasRecoveryKey && (
+            <button
+              type="button"
+              onClick={() => {
+                setRecoveryMode(true);
+                setError(null);
+              }}
+              className="min-h-[40px] w-full text-xs font-medium text-[var(--accent)] underline"
+            >
+              Lupa PIN? Pulihkan dengan 12 Kata
+            </button>
+          )}
           {confirmResetStep === 0 ? (
             <button
               type="button"
               onClick={() => setConfirmResetStep(1)}
-              className="min-h-[44px] text-xs text-[var(--text-muted)] underline"
+              className="min-h-[40px] text-xs text-[var(--text-muted)] underline"
             >
-              Lupa PIN? Hapus semua data lokal
+              Hapus semua data lokal
             </button>
           ) : (
             <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-left text-xs space-y-2">
               <p className="font-medium text-[var(--danger)]">
-                Data terenkripsi tidak dapat dipulihkan tanpa PIN. Melanjutkan akan menghapus seluruh
-                transaksi, dompet, dan anggaran di perangkat ini.
+                Data terenkripsi tidak dapat dipulihkan tanpa PIN atau 12 kata Recovery Key.
+                Melanjutkan akan menghapus seluruh transaksi, dompet, dan anggaran di perangkat ini.
               </p>
               <div className="flex gap-2">
                 <button

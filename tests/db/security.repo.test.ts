@@ -3,6 +3,7 @@ import { CatatkuDB, seedInitialData } from '../../src/db/database';
 import { loadLedgerSnapshot } from '../../src/db/ledger';
 import {
   loadPinRecord,
+  recoverPinWithPhrase,
   removePin,
   savePin,
   verifyAndUnlockWithPin,
@@ -36,7 +37,9 @@ describe('F11 — security repository (IndexedDB AES-256-GCM vault)', () => {
       testDb,
     );
 
-    await savePin('135790', testDb);
+    const { recoveryPhrase } = await savePin('135790', testDb);
+    expect(recoveryPhrase).not.toBeNull();
+    expect(recoveryPhrase!.split(' ')).toHaveLength(12);
 
     // Plaintext tables must be cleared once PIN vault is active
     expect(await testDb.wallets.count()).toBe(0);
@@ -59,6 +62,12 @@ describe('F11 — security repository (IndexedDB AES-256-GCM vault)', () => {
     // Wrong PIN still fails; right PIN still unlocks the encrypted vault directly
     expect(await verifyAndUnlockWithPin('000000', null, testDb)).toBe(false);
     expect(await verifyAndUnlockWithPin('135790', null, testDb)).toBe(true);
+
+    // Simulate forgetting PIN: lock again, then recover with 12-word phrase and set new PIN
+    clearActiveVaultKey(testDb);
+    expect(await recoverPinWithPhrase('kata salah semua '.repeat(4).trim(), '987654', testDb)).toBeNull();
+    const newRecord = await recoverPinWithPhrase(recoveryPhrase!, '987654', testDb);
+    expect(newRecord).not.toBeNull();
 
     const unlockedSnapshot = await loadLedgerSnapshot(testDb);
     expect(unlockedSnapshot.transactions).toHaveLength(1);

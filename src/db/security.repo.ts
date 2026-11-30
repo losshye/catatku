@@ -6,6 +6,8 @@ import {
   disableVaultEncryption,
   enableOrRotateVault,
   hasEncryptedVault,
+  recoverVaultWithPhrase,
+  rotateVaultRecoveryPhrase,
   unlockVaultWithPin,
 } from './vault';
 
@@ -130,9 +132,14 @@ export async function loadPinRecord(database: CatatkuDB = db): Promise<PinRecord
   return null;
 }
 
-export async function savePin(pin: string, database: CatatkuDB = db): Promise<PinRecord> {
+export interface SavePinResult {
+  record: PinRecord;
+  recoveryPhrase: string | null;
+}
+
+export async function savePin(pin: string, database: CatatkuDB = db): Promise<SavePinResult> {
   const record = await hashPin(pin);
-  await enableOrRotateVault(pin, database);
+  const { recoveryPhrase } = await enableOrRotateVault(pin, database);
   await database.security.put({
     id: 'pin',
     payload: encodePinPayload(record),
@@ -140,6 +147,28 @@ export async function savePin(pin: string, database: CatatkuDB = db): Promise<Pi
   });
   await database.security.delete('lockout');
   getSafeStorage()?.removeItem(LEGACY_PIN_STORAGE_KEY);
+  return { record, recoveryPhrase };
+}
+
+export async function generateNewRecoveryPhrase(database: CatatkuDB = db): Promise<string> {
+  return rotateVaultRecoveryPhrase(database);
+}
+
+export async function recoverPinWithPhrase(
+  phrase: string,
+  newPin: string,
+  database: CatatkuDB = db,
+): Promise<PinRecord | null> {
+  const recovered = await recoverVaultWithPhrase(phrase, newPin, database);
+  if (!recovered) return null;
+
+  const record = await hashPin(newPin);
+  await database.security.put({
+    id: 'pin',
+    payload: encodePinPayload(record),
+    updatedAt: record.updatedAt,
+  });
+  await database.security.delete('lockout');
   return record;
 }
 
