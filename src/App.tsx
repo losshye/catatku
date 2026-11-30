@@ -8,16 +8,33 @@ import { InputScreen } from './screens/InputScreen';
 
 export function App() {
   const [screen, setScreen] = useState<ScreenKey>('home');
+  const [historyCategoryFilter, setHistoryCategoryFilter] = useState<string>('');
+
+  function handleSelectScreen(next: ScreenKey) {
+    if (next !== 'history') {
+      setHistoryCategoryFilter('');
+    }
+    setScreen(next);
+  }
+
+  function handleOpenCategoryHistory(categoryId: string) {
+    setHistoryCategoryFilter(categoryId);
+    setScreen('history');
+  }
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
       <main className="mx-auto max-w-md px-4 pt-4 pb-24">
-        {screen === 'home' && <HomeScreen />}
+        {screen === 'home' && (
+          <HomeScreen onOpenCategoryHistory={handleOpenCategoryHistory} />
+        )}
         {screen === 'input' && <InputScreen />}
         {screen === 'budget' && <BudgetScreen />}
-        {screen === 'history' && <HistoryScreen />}
+        {screen === 'history' && (
+          <HistoryScreen key={historyCategoryFilter} initialCategoryId={historyCategoryFilter} />
+        )}
       </main>
-      <BottomNav active={screen} onSelect={setScreen} />
+      <BottomNav active={screen} onSelect={handleSelectScreen} />
     </div>
   );
 }
