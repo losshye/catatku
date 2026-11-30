@@ -1,5 +1,12 @@
 import Dexie, { type Table } from 'dexie';
-import type { Budget, Category, RecurringRule, Transaction, Wallet } from '../domain/types';
+import type {
+  Budget,
+  Category,
+  RecurringRule,
+  SavingsGoal,
+  Transaction,
+  Wallet,
+} from '../domain/types';
 
 export const DEFAULT_CATEGORY_SEED: ReadonlyArray<Omit<Category, 'createdAt'>> = [
   { id: 'cat-makan', name: 'Makan', icon: '🍽️', type: 'expense', isDefault: true, isHidden: false },
@@ -21,6 +28,7 @@ export class CatatkuDB extends Dexie {
   transactions!: Table<Transaction, string>;
   budgets!: Table<Budget, string>;
   recurring!: Table<RecurringRule, string>;
+  savingsGoals!: Table<SavingsGoal, string>;
 
   constructor(name = 'catatku-db') {
     super(name);
@@ -36,6 +44,14 @@ export class CatatkuDB extends Dexie {
       transactions: 'id, type, categoryId, walletId, toWalletId, date, createdAt',
       budgets: 'id, &[categoryId+month], month, categoryId',
       recurring: 'id, nextDate, isActive, createdAt',
+    });
+    this.version(3).stores({
+      wallets: 'id, type, createdAt',
+      categories: 'id, type, isHidden, createdAt',
+      transactions: 'id, type, categoryId, walletId, toWalletId, date, createdAt',
+      budgets: 'id, &[categoryId+month], month, categoryId',
+      recurring: 'id, nextDate, isActive, createdAt',
+      savingsGoals: 'id, targetDate, createdAt',
     });
   }
 }

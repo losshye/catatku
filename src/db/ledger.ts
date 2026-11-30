@@ -8,7 +8,14 @@ import { getPreviousMonthKey, toMonthKey } from '../domain/date';
 import { type DayGroup, filterAndGroupTransactions, type HistoryFilter } from '../domain/history';
 import { findDueRecurringRules } from '../domain/recurring';
 import { computeMonthlySummary, type MonthlySummary } from '../domain/transaction';
-import type { Budget, Category, RecurringRule, Transaction, Wallet } from '../domain/types';
+import type {
+  Budget,
+  Category,
+  RecurringRule,
+  SavingsGoal,
+  Transaction,
+  Wallet,
+} from '../domain/types';
 import { computeAllWalletBalances } from '../domain/wallet';
 import { type CatatkuDB, db } from './database';
 
@@ -18,6 +25,7 @@ export interface LedgerSnapshot {
   transactions: Transaction[];
   budgets: Budget[];
   recurring: RecurringRule[];
+  savingsGoals: SavingsGoal[];
   walletsById: Map<string, Wallet>;
   categoriesById: Map<string, Category>;
   balances: Map<string, number>;
@@ -31,12 +39,13 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
 }
 
 export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<LedgerSnapshot> {
-  const [wallets, categories, rawTransactions, budgets, recurring] = await Promise.all([
+  const [wallets, categories, rawTransactions, budgets, recurring, savingsGoals] = await Promise.all([
     database.wallets.orderBy('createdAt').toArray(),
     database.categories.orderBy('createdAt').toArray(),
     database.transactions.toArray(),
     database.budgets.toArray(),
     database.recurring.orderBy('createdAt').toArray(),
+    database.savingsGoals.orderBy('targetDate').toArray(),
   ]);
 
   const transactions = sortTransactionsNewestFirst(rawTransactions);
@@ -54,6 +63,7 @@ export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<Ledg
     transactions,
     budgets,
     recurring,
+    savingsGoals,
     walletsById,
     categoriesById,
     balances,

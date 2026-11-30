@@ -13,6 +13,7 @@ export async function restoreBackupSnapshot(
       database.transactions,
       database.budgets,
       database.recurring,
+      database.savingsGoals,
     ],
     async () => {
       await Promise.all([
@@ -21,6 +22,7 @@ export async function restoreBackupSnapshot(
         database.transactions.clear(),
         database.budgets.clear(),
         database.recurring.clear(),
+        database.savingsGoals.clear(),
       ]);
 
       await Promise.all([
@@ -29,6 +31,7 @@ export async function restoreBackupSnapshot(
         database.transactions.bulkPut(payload.transactions),
         database.budgets.bulkPut(payload.budgets),
         database.recurring.bulkPut(payload.recurring),
+        database.savingsGoals.bulkPut(payload.savingsGoals),
       ]);
     },
   );

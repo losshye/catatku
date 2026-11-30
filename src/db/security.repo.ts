@@ -62,6 +62,7 @@ export async function resetAllLocalData(database: CatatkuDB = db): Promise<void>
       database.transactions,
       database.budgets,
       database.recurring,
+      database.savingsGoals,
     ],
     async () => {
       await Promise.all([
@@ -70,6 +71,7 @@ export async function resetAllLocalData(database: CatatkuDB = db): Promise<void>
         database.transactions.clear(),
         database.budgets.clear(),
         database.recurring.clear(),
+        database.savingsGoals.clear(),
       ]);
     },
   );

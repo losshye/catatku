@@ -57,4 +57,13 @@ export interface RecurringRule {
   createdAt: number;
 }
 
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string; // YYYY-MM-DD (local time)
+  createdAt: number;
+}
+
 export type ScreenKey = 'home' | 'input' | 'budget' | 'history' | 'report';

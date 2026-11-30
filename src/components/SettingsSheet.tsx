@@ -96,6 +96,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       transactions: snapshot.transactions,
       budgets: snapshot.budgets,
       recurring: snapshot.recurring,
+      savingsGoals: snapshot.savingsGoals,
     });
     downloadTextFile(json, `catatku-backup-${today}.json`, 'application/json;charset=utf-8');
     setStatusMessage('Backup JSON berhasil diunduh.');

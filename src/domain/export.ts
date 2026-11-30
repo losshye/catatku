@@ -5,6 +5,7 @@ import type {
   CategoryType,
   RecurringFrequency,
   RecurringRule,
+  SavingsGoal,
   Transaction,
   TransactionType,
   Wallet,
@@ -35,6 +36,7 @@ export interface BackupData {
   transactions: Transaction[];
   budgets: Budget[];
   recurring?: RecurringRule[];
+  savingsGoals?: SavingsGoal[];
 }
 
 export interface BackupPayload {
@@ -45,6 +47,7 @@ export interface BackupPayload {
   transactions: Transaction[];
   budgets: Budget[];
   recurring: RecurringRule[];
+  savingsGoals: SavingsGoal[];
 }
 
 export function sanitizeCsvCell(value: string | number): string {
@@ -95,6 +98,7 @@ export function serializeBackupJson(data: BackupData): string {
     transactions: data.transactions,
     budgets: data.budgets,
     recurring: data.recurring ?? [],
+    savingsGoals: data.savingsGoals ?? [],
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -219,6 +223,19 @@ function validateRecurringRule(raw: unknown): RecurringRule {
   };
 }
 
+function validateSavingsGoal(raw: unknown): SavingsGoal {
+  if (!isRecord(raw)) throw new Error('Data tujuan tabungan tidak valid');
+  const id = assertNonEmptyString(raw.id, 'savingsGoal.id');
+  const name = assertNonEmptyString(raw.name, 'savingsGoal.name');
+  const targetAmount = assertValidRupiah(raw.targetAmount as number, { allowZero: false });
+  const currentAmount = assertValidRupiah(raw.currentAmount as number, { allowZero: true });
+  if (typeof raw.targetDate !== 'string' || !DATE_REGEX.test(raw.targetDate)) {
+    throw new Error('Tanggal target tabungan tidak valid');
+  }
+  const createdAt = assertSafeTimestamp(raw.createdAt, 'savingsGoal.createdAt');
+  return { id, name, targetAmount, currentAmount, targetDate: raw.targetDate, createdAt };
+}
+
 export function parseBackupJson(rawText: string): BackupPayload {
   let parsed: unknown;
   try {
@@ -247,6 +264,9 @@ export function parseBackupJson(rawText: string): BackupPayload {
   const recurring = Array.isArray(parsed.recurring)
     ? parsed.recurring.map(validateRecurringRule)
     : [];
+  const savingsGoals = Array.isArray(parsed.savingsGoals)
+    ? parsed.savingsGoals.map(validateSavingsGoal)
+    : [];
 
   if (wallets.length === 0) {
     throw new Error('Backup harus memiliki minimal 1 dompet');
@@ -263,5 +283,6 @@ export function parseBackupJson(rawText: string): BackupPayload {
     transactions,
     budgets,
     recurring,
+    savingsGoals,
   };
 }
