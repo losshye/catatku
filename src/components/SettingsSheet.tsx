@@ -3,6 +3,7 @@ import { restoreBackupSnapshot } from '../db/backup.repo';
 import type { LedgerSnapshot } from '../db/ledger';
 import { createRecurringRule, deleteRecurringRule } from '../db/recurring.repo';
 import { getPinRecord, removePin, savePin } from '../db/security.repo';
+import { mergeSharedWalletPack } from '../db/sharedPack.repo';
 import { filterCategoriesForTransaction } from '../domain/category';
 import { formatDayLabel, toLocalDateString } from '../domain/date';
 import {
@@ -14,6 +15,11 @@ import {
 import { formatRupiah, parseRupiahDigits } from '../domain/money';
 import { verifyPin } from '../domain/pin';
 import { RECURRING_FREQUENCY_LABELS } from '../domain/recurring';
+import {
+  parseSharedWalletPack,
+  serializeSharedWalletPack,
+  type SharedWalletPack,
+} from '../domain/sharedPack';
 import type { RecurringFrequency } from '../domain/types';
 import { BottomSheet } from './BottomSheet';
 
@@ -37,7 +43,11 @@ function downloadTextFile(content: string, filename: string, mimeType: string) {
 
 export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sharedInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupPayload | null>(null);
+  const [pendingSharedPack, setPendingSharedPack] = useState<SharedWalletPack | null>(null);
+  const [sharedWalletId, setSharedWalletId] = useState('');
+  const [sharedByName, setSharedByName] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -67,6 +77,10 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const effectiveWalletId =
     snapshot.wallets.some((w) => w.id === recWalletId)
       ? recWalletId
+      : (snapshot.wallets[0]?.id ?? '');
+  const effectiveSharedWalletId =
+    snapshot.wallets.some((w) => w.id === sharedWalletId)
+      ? sharedWalletId
       : (snapshot.wallets[0]?.id ?? '');
 
   function handleExportCsv() {
@@ -214,6 +228,69 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     setErrorMessage(null);
     await deleteRecurringRule(id);
     setStatusMessage('Aturan transaksi berulang dihapus.');
+  }
+
+  async function handleShareWalletPack() {
+    setStatusMessage(null);
+    setErrorMessage(null);
+    const wallet = snapshot.walletsById.get(effectiveSharedWalletId);
+    if (!wallet) return;
+
+    const json = serializeSharedWalletPack({
+      sharedBy: sharedByName,
+      wallet,
+      categories: snapshot.categories,
+      transactions: snapshot.transactions,
+    });
+    const safeSlug = wallet.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24) || 'dompet';
+    const filename = `catatku-berbagi-${safeSlug}-${today}.json`;
+
+    try {
+      const file = new File([json], filename, { type: 'application/json' });
+      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          title: `Catatan Bersama — ${wallet.name}`,
+          files: [file],
+        });
+        setStatusMessage(`Paket "${wallet.name}" dibagikan.`);
+        return;
+      }
+    } catch {
+      // Fall through to local file download if share cancelled or unsupported
+    }
+
+    downloadTextFile(json, filename, 'application/json;charset=utf-8');
+    setStatusMessage(`Paket berbagi "${wallet.name}" diunduh. Kirim file ke pasangan/keluarga.`);
+  }
+
+  async function handleSelectSharedPack(e: React.ChangeEvent<HTMLInputElement>) {
+    setStatusMessage(null);
+    setErrorMessage(null);
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      setPendingSharedPack(parseSharedWalletPack(text));
+    } catch (err) {
+      setPendingSharedPack(null);
+      setErrorMessage(err instanceof Error ? err.message : 'File paket berbagi tidak valid');
+    }
+  }
+
+  async function handleConfirmMergeShared() {
+    if (!pendingSharedPack) return;
+    setErrorMessage(null);
+    try {
+      const result = await mergeSharedWalletPack(pendingSharedPack);
+      setStatusMessage(
+        `Digabung dari ${pendingSharedPack.sharedBy}: ${result.addedTransactions} transaksi baru (${result.skippedTransactions} sudah ada).`,
+      );
+      setPendingSharedPack(null);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal menggabungkan paket berbagi');
+    }
   }
 
   return (
@@ -534,6 +611,87 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+
+        <section className="space-y-2.5 border-t border-[var(--border)] pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            Catatan Bersama (Dompet Keluarga)
+          </h3>
+          <p className="text-xs text-[var(--text-muted)]">
+            Bagikan satu dompet sebagai file paket JSON ke pasangan/keluarga, atau gabungkan paket
+            mereka tanpa menimpa dompet pribadimu.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={effectiveSharedWalletId}
+              onChange={(e) => setSharedWalletId(e.target.value)}
+              aria-label="Pilih dompet untuk dibagikan"
+              className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-xs"
+            >
+              {snapshot.wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={sharedByName}
+              onChange={(e) => setSharedByName(e.target.value)}
+              placeholder="Nama kamu (opsional)"
+              className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void handleShareWalletPack()}
+              className="pressable card-surface min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text)]"
+            >
+              Bagikan Paket
+            </button>
+            <button
+              type="button"
+              onClick={() => sharedInputRef.current?.click()}
+              className="pressable card-surface min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--accent)]"
+            >
+              Impor Paket Pasangan
+            </button>
+          </div>
+          <input
+            ref={sharedInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleSelectSharedPack}
+            className="hidden"
+            aria-label="Pilih file paket Catatan Bersama"
+          />
+
+          {pendingSharedPack && (
+            <div className="rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] p-3 text-xs space-y-2">
+              <p className="font-medium text-[var(--accent)]">
+                Gabungkan dompet &ldquo;{pendingSharedPack.wallet.name}&rdquo; dari{' '}
+                {pendingSharedPack.sharedBy} ({pendingSharedPack.transactions.length} transaksi)?
+                Data pribadimu tidak akan terhapus.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmMergeShared()}
+                  className="pressable min-h-[40px] flex-1 rounded-lg bg-[var(--accent)] px-3 font-semibold text-[var(--accent-text)]"
+                >
+                  Gabungkan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingSharedPack(null)}
+                  className="pressable card-surface min-h-[40px] rounded-lg px-3 font-medium text-[var(--text)]"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
           )}
         </section>
 
