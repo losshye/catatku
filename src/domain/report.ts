@@ -27,9 +27,16 @@ export function computeCategoryBreakdown(
   for (const tx of transactions) {
     if (tx.type !== 'expense') continue;
     if (getCycleMonthKey(tx.date, cycleStartDay) !== month) continue;
-    const catId = tx.categoryId ?? 'cat-lainnya';
-    totals.set(catId, (totals.get(catId) ?? 0) + tx.amount);
-    grandTotal += tx.amount;
+    if (tx.splits && tx.splits.length > 0) {
+      for (const s of tx.splits) {
+        totals.set(s.categoryId, (totals.get(s.categoryId) ?? 0) + s.amount);
+        grandTotal += s.amount;
+      }
+    } else {
+      const catId = tx.categoryId ?? 'cat-lainnya';
+      totals.set(catId, (totals.get(catId) ?? 0) + tx.amount);
+      grandTotal += tx.amount;
+    }
   }
 
   if (grandTotal === 0) return [];

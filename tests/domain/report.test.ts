@@ -104,6 +104,29 @@ describe('F7 — computeCategoryBreakdown', () => {
   it('returns empty list when month has no expenses', () => {
     expect(computeCategoryBreakdown(sampleTxs, categoriesById, '2026-01')).toEqual([]);
   });
+
+  it('attributes split transaction amounts to each split category', () => {
+    const splitTx: Transaction = {
+      id: 'split-1',
+      type: 'expense',
+      amount: 200_000,
+      categoryId: 'cat-makan',
+      walletId: 'w-1',
+      toWalletId: null,
+      date: '2026-03-10',
+      note: 'Supermarket',
+      createdAt: 100,
+      splits: [
+        { categoryId: 'cat-makan', amount: 150_000 },
+        { categoryId: 'cat-transport', amount: 50_000 },
+      ],
+    };
+
+    expect(computeCategoryBreakdown([splitTx], categoriesById, '2026-03')).toEqual([
+      { categoryId: 'cat-makan', categoryName: 'Makan', total: 150_000, sharePercent: 75 },
+      { categoryId: 'cat-transport', categoryName: 'Transportasi', total: 50_000, sharePercent: 25 },
+    ]);
+  });
 });
 
 describe('F7 — computeSixMonthTrend', () => {

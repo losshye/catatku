@@ -1,7 +1,7 @@
 import { filterCategoriesForTransaction } from './category';
 import { getCycleMonthKey } from './date';
 import { assertValidRupiah } from './money';
-import type { Category, Transaction, TransactionType } from './types';
+import type { Category, Transaction, TransactionSplit, TransactionType } from './types';
 
 export interface NewTransactionInput {
   type: TransactionType;
@@ -11,6 +11,7 @@ export interface NewTransactionInput {
   toWalletId: string | null;
   date: string;
   note: string;
+  splits?: TransactionSplit[];
 }
 
 export function validateTransactionInput(input: NewTransactionInput): NewTransactionInput {
@@ -47,6 +48,21 @@ export function validateTransactionInput(input: NewTransactionInput): NewTransac
     throw new Error('Kategori wajib dipilih.');
   }
 
+  let validatedSplits: TransactionSplit[] | undefined;
+  if (input.splits && input.splits.length > 0) {
+    let splitSum = 0;
+    validatedSplits = input.splits.map((s) => {
+      const sCat = s.categoryId.trim();
+      if (!sCat) throw new Error('Kategori pada setiap bagian split wajib dipilih.');
+      const sAmt = assertValidRupiah(s.amount, { allowZero: false });
+      splitSum += sAmt;
+      return { categoryId: sCat, amount: sAmt };
+    });
+    if (splitSum !== amount) {
+      throw new Error('Total pembagian kategori harus sama dengan nominal transaksi.');
+    }
+  }
+
   return {
     ...input,
     amount,
@@ -54,6 +70,7 @@ export function validateTransactionInput(input: NewTransactionInput): NewTransac
     toWalletId: null,
     categoryId,
     note: input.note.trim(),
+    ...(validatedSplits ? { splits: validatedSplits } : {}),
   };
 }
 

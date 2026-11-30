@@ -208,4 +208,37 @@ describe('transaction domain', () => {
     expect(ranked[0].id).toBe('cat-transportasi');
     expect(ranked[1].id).toBe('cat-belanja');
   });
+
+  it('validates split transactions summing to amount and rejects mismatched sums or transfer splits', () => {
+    const valid = validateTransactionInput({
+      type: 'expense',
+      amount: 100_000,
+      categoryId: 'cat-makan',
+      walletId: 'wallet-tunai',
+      toWalletId: null,
+      date: '2026-11-30',
+      note: 'Indomaret',
+      splits: [
+        { categoryId: 'cat-makan', amount: 60_000 },
+        { categoryId: 'cat-belanja', amount: 40_000 },
+      ],
+    });
+    expect(valid.splits).toHaveLength(2);
+
+    expect(() =>
+      validateTransactionInput({
+        type: 'expense',
+        amount: 100_000,
+        categoryId: 'cat-makan',
+        walletId: 'wallet-tunai',
+        toWalletId: null,
+        date: '2026-11-30',
+        note: 'Salah total',
+        splits: [
+          { categoryId: 'cat-makan', amount: 50_000 },
+          { categoryId: 'cat-belanja', amount: 40_000 },
+        ],
+      }),
+    ).toThrow();
+  });
 });

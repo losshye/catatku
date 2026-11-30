@@ -19,11 +19,16 @@ export function computeBudgetProgress(
   let spent = 0;
 
   for (const tx of transactions) {
-    if (
-      tx.type === 'expense' &&
-      tx.categoryId === budget.categoryId &&
-      getCycleMonthKey(tx.date, cycleStartDay) === budget.month
-    ) {
+    if (tx.type !== 'expense' || getCycleMonthKey(tx.date, cycleStartDay) !== budget.month) {
+      continue;
+    }
+    if (tx.splits && tx.splits.length > 0) {
+      for (const s of tx.splits) {
+        if (s.categoryId === budget.categoryId) {
+          spent += s.amount;
+        }
+      }
+    } else if (tx.categoryId === budget.categoryId) {
       spent += tx.amount;
     }
   }

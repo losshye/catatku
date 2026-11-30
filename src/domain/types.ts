@@ -22,6 +22,11 @@ export interface Category {
 
 export type TransactionType = 'expense' | 'income' | 'transfer';
 
+export interface TransactionSplit {
+  categoryId: string;
+  amount: number;
+}
+
 export interface Transaction {
   id: string;
   type: TransactionType;
@@ -32,6 +37,7 @@ export interface Transaction {
   date: string; // YYYY-MM-DD (local time)
   note: string;
   createdAt: number;
+  splits?: TransactionSplit[];
 }
 
 export interface Budget {

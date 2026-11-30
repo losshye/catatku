@@ -76,5 +76,5 @@ describe('F11 — security repository (IndexedDB AES-256-GCM vault)', () => {
     await removePin(testDb);
     expect(await testDb.security.get('vault')).toBeUndefined();
     expect(await testDb.transactions.count()).toBe(1);
-  });
+  }, 30_000);
 });

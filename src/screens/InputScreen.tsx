@@ -36,6 +36,8 @@ export function InputScreen({ onSaved }: InputScreenProps) {
   const [date, setDate] = useState<string>(() => toLocalDateString());
   const [note, setNote] = useState('');
   const [adminFeeDigits, setAdminFeeDigits] = useState('');
+  const [splitMode, setSplitMode] = useState(false);
+  const [splitRows, setSplitRows] = useState<Array<{ categoryId: string; amountDigits: string }>>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
@@ -62,15 +64,30 @@ export function InputScreen({ onSaved }: InputScreenProps) {
     try {
       const adminFee =
         txType === 'transfer' && adminFeeDigits ? Number.parseInt(adminFeeDigits, 10) : 0;
+      const splits =
+        txType !== 'transfer' && splitMode && splitRows.length > 0
+          ? splitRows.map((r) => ({
+              categoryId: r.categoryId,
+              amount: r.amountDigits ? Number.parseInt(r.amountDigits, 10) : 0,
+            }))
+          : undefined;
+      const primaryCategoryId =
+        txType === 'transfer'
+          ? null
+          : splits && splits.length > 0
+            ? splits[0].categoryId
+            : selectedCategoryId;
+
       const { budgetAlert } = await addTransaction({
         type: txType,
         amount: parsedAmount,
-        categoryId: txType === 'transfer' ? null : selectedCategoryId,
+        categoryId: primaryCategoryId,
         walletId: effectiveWalletId,
         toWalletId: txType === 'transfer' ? effectiveToWalletId : null,
         date,
         note,
         adminFee,
+        splits,
       });
 
       const baseMsg =
@@ -85,6 +102,8 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       setDigits('');
       setNote('');
       setAdminFeeDigits('');
+      setSplitMode(false);
+      setSplitRows([]);
       setSelectedCategoryId(null);
       setFeedback(msg);
       onSaved?.(msg);
@@ -195,17 +214,121 @@ export function InputScreen({ onSaved }: InputScreenProps) {
 
       {txType !== 'transfer' && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-medium text-[var(--text-secondary)]">Kategori</h2>
-            <button
-              type="button"
-              onClick={() => setCategorySheetOpen(true)}
-              className="min-h-[44px] px-2 text-xs font-medium text-[var(--accent)]"
-            >
-              Kelola
-            </button>
+            <div className="flex items-center gap-2">
+              {rankedCategories.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!splitMode) {
+                      const firstId = selectedCategoryId ?? rankedCategories[0]?.id ?? '';
+                      const secondId =
+                        rankedCategories.find((c) => c.id !== firstId)?.id ?? firstId;
+                      setSplitRows([
+                        { categoryId: firstId, amountDigits: digits },
+                        { categoryId: secondId, amountDigits: '' },
+                      ]);
+                      setSplitMode(true);
+                    } else {
+                      setSplitMode(false);
+                      setSplitRows([]);
+                    }
+                  }}
+                  className="min-h-[44px] px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent)]"
+                >
+                  {splitMode ? '1 Kategori Saja' : '+ Bagi Kategori'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCategorySheetOpen(true)}
+                className="min-h-[44px] px-2 text-xs font-medium text-[var(--accent)]"
+              >
+                Kelola
+              </button>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+
+          {splitMode ? (
+            <div className="card-surface rounded-2xl p-3 space-y-2">
+              {splitRows.map((row, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <select
+                    aria-label={`Kategori bagian ${idx + 1}`}
+                    value={row.categoryId}
+                    onChange={(e) =>
+                      setSplitRows((prev) =>
+                        prev.map((r, i) => (i === idx ? { ...r, categoryId: e.target.value } : r)),
+                      )
+                    }
+                    className="min-h-[40px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-xs"
+                  >
+                    {rankedCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    aria-label={`Nominal bagian ${idx + 1}`}
+                    value={row.amountDigits}
+                    onChange={(e) =>
+                      setSplitRows((prev) =>
+                        prev.map((r, i) =>
+                          i === idx
+                            ? { ...r, amountDigits: e.target.value.replace(/\D/g, '') }
+                            : r,
+                        ),
+                      )
+                    }
+                    placeholder="Rp"
+                    className="tabular-nums min-h-[40px] w-28 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs"
+                  />
+                  {splitRows.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSplitRows((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="min-h-[40px] px-2 text-xs text-[var(--danger)]"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSplitRows((prev) => [
+                      ...prev,
+                      { categoryId: rankedCategories[0]?.id ?? '', amountDigits: '' },
+                    ])
+                  }
+                  className="font-semibold text-[var(--accent)]"
+                >
+                  + Tambah bagian
+                </button>
+                <span className="tabular-nums text-[var(--text-muted)]">
+                  Sisa dibagi:{' '}
+                  <strong className="text-[var(--text)]">
+                    {formatRupiah(
+                      parsedAmount -
+                        splitRows.reduce(
+                          (sum, r) => sum + (r.amountDigits ? Number.parseInt(r.amountDigits, 10) : 0),
+                          0,
+                        ),
+                    )}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
             {rankedCategories.map((cat) => {
               const active = selectedCategoryId === cat.id;
               return (
@@ -229,6 +352,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

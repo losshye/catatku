@@ -34,7 +34,7 @@ test('Catatku MVP offline-first end-to-end flow', async ({ page, context }) => {
   await page.getByRole('button', { name: '5', exact: true }).click();
   await page.getByRole('button', { name: '000', exact: true }).click();
   await page.getByRole('button', { name: /Makan/i }).click();
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('85%');
 
   // 4. Record transfer Rp 200.000 from BCA -> Tunai (does not count as expense)
@@ -45,7 +45,7 @@ test('Catatku MVP offline-first end-to-end flow', async ({ page, context }) => {
   await page.getByRole('button', { name: '000', exact: true }).click();
   await page.getByLabel('Dompet asal').selectOption({ label: 'BCA' });
   await page.getByLabel('Dompet tujuan').selectOption({ label: 'Tunai' });
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Transfer Rp 200.000');
 
   // Wait for service worker to be ready before going offline
@@ -67,7 +67,7 @@ test('Catatku MVP offline-first end-to-end flow', async ({ page, context }) => {
   await page.getByRole('button', { name: '0', exact: true }).click();
   await page.getByRole('button', { name: '000', exact: true }).click();
   await page.getByRole('button', { name: /Makan/i }).click();
-  await page.getByRole('button', { name: 'Simpan' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('melebihi batas');
 
   // Verify in History screen & filter
