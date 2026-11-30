@@ -1,5 +1,6 @@
 import { computeBudgetProgress } from '../domain/budget';
 import { getCycleMonthKey } from '../domain/date';
+import { assertValidRupiah } from '../domain/money';
 import { type NewTransactionInput, validateTransactionInput } from '../domain/transaction';
 import type { Budget, Category, Transaction } from '../domain/types';
 import { type CatatkuDB, db } from './database';
@@ -103,20 +104,49 @@ export function formatBudgetAlertMessage(alert: BudgetAlert): string {
     : `Peringatan: anggaran ${alert.categoryName} sudah terpakai ${alert.percent}%.`;
 }
 
+export interface AddTransactionInput extends NewTransactionInput {
+  adminFee?: number;
+}
+
 export async function addTransaction(
-  input: NewTransactionInput,
+  input: AddTransactionInput,
   database: CatatkuDB = db,
 ): Promise<TransactionWriteResult> {
   const valid = validateTransactionInput(input);
+  const feeAmount =
+    input.type === 'transfer' && input.adminFee !== undefined && input.adminFee > 0
+      ? assertValidRupiah(input.adminFee, { allowZero: false })
+      : 0;
+
+  const now = Date.now();
   const tx: Transaction = {
     id: `tx-${crypto.randomUUID()}`,
     ...valid,
-    createdAt: Date.now(),
+    createdAt: now,
   };
+
+  const makeFeeTx = (hasTagihan: boolean, hasLainnya: boolean): Transaction => ({
+    id: `tx-${crypto.randomUUID()}`,
+    type: 'expense',
+    amount: feeAmount,
+    categoryId: hasTagihan ? 'cat-tagihan' : hasLainnya ? 'cat-lainnya' : null,
+    walletId: valid.walletId,
+    toWalletId: null,
+    date: valid.date,
+    note: 'Biaya admin transfer',
+    createdAt: now + 1,
+  });
 
   if (getActiveVaultKey(database)) {
     const budgetAlert = await mutateActiveVaultData(database, (data) => {
       data.transactions.push(tx);
+      if (feeAmount > 0) {
+        const hasTagihan = data.categories.some((c) => c.id === 'cat-tagihan');
+        const hasLainnya = data.categories.some((c) => c.id === 'cat-lainnya');
+        const feeTx = makeFeeTx(hasTagihan, hasLainnya);
+        data.transactions.push(feeTx);
+        return computeBudgetAlertFromMemory(feeTx, data.budgets, data.categories, data.transactions);
+      }
       return computeBudgetAlertFromMemory(tx, data.budgets, data.categories, data.transactions);
     });
     setLastUsedWalletId(tx.walletId);
@@ -130,6 +160,15 @@ export async function addTransaction(
     database.categories,
     async () => {
       await database.transactions.put(tx);
+      if (feeAmount > 0) {
+        const [tagihan, lainnya] = await Promise.all([
+          database.categories.get('cat-tagihan'),
+          database.categories.get('cat-lainnya'),
+        ]);
+        const feeTx = makeFeeTx(Boolean(tagihan), Boolean(lainnya));
+        await database.transactions.put(feeTx);
+        return evaluateBudgetAlert(feeTx, database);
+      }
       return evaluateBudgetAlert(tx, database);
     },
   );

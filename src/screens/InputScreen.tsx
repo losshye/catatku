@@ -34,6 +34,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
   const [toWalletId, setToWalletId] = useState<string>('');
   const [date, setDate] = useState<string>(() => toLocalDateString());
   const [note, setNote] = useState('');
+  const [adminFeeDigits, setAdminFeeDigits] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
@@ -58,6 +59,8 @@ export function InputScreen({ onSaved }: InputScreenProps) {
     setFeedback(null);
 
     try {
+      const adminFee =
+        txType === 'transfer' && adminFeeDigits ? Number.parseInt(adminFeeDigits, 10) : 0;
       const { budgetAlert } = await addTransaction({
         type: txType,
         amount: parsedAmount,
@@ -66,17 +69,21 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         toWalletId: txType === 'transfer' ? effectiveToWalletId : null,
         date,
         note,
+        adminFee,
       });
 
       const baseMsg =
         txType === 'transfer'
-          ? `Transfer ${formatRupiah(parsedAmount)} tersimpan.`
+          ? adminFee > 0
+            ? `Transfer ${formatRupiah(parsedAmount)} + biaya admin ${formatRupiah(adminFee)} tersimpan.`
+            : `Transfer ${formatRupiah(parsedAmount)} tersimpan.`
           : `${txType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatRupiah(parsedAmount)} tersimpan.`;
 
       const msg = budgetAlert ? `${baseMsg} ${formatBudgetAlertMessage(budgetAlert)}` : baseMsg;
 
       setDigits('');
       setNote('');
+      setAdminFeeDigits('');
       setSelectedCategoryId(null);
       setFeedback(msg);
       onSaved?.(msg);
@@ -248,17 +255,59 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         </div>
 
         {txType === 'transfer' && (
-          <div>
-            <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
-              Tanggal
-            </label>
-            <input
-              id="input-date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
-            />
+          <div className="space-y-2.5">
+            <div>
+              <label htmlFor="input-date" className="mb-1 block text-xs text-[var(--text-muted)]">
+                Tanggal
+              </label>
+              <input
+                id="input-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="input-admin-fee"
+                  className="text-xs text-[var(--text-muted)]"
+                >
+                  Biaya admin (opsional)
+                </label>
+                <div className="flex gap-1">
+                  {[
+                    { label: 'Gratis', val: '' },
+                    { label: '1.000', val: '1000' },
+                    { label: '2.500', val: '2500' },
+                    { label: '6.500', val: '6500' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setAdminFeeDigits(preset.val)}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-medium tabular-nums ${
+                        adminFeeDigits === preset.val
+                          ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                          : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <input
+                id="input-admin-fee"
+                type="text"
+                inputMode="numeric"
+                value={adminFeeDigits}
+                onChange={(e) => setAdminFeeDigits(e.target.value.replace(/\D/g, ''))}
+                placeholder="0 (contoh: 2500)"
+                className="tabular-nums min-h-[40px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs"
+              />
+            </div>
           </div>
         )}
 

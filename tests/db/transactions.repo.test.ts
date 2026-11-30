@@ -169,4 +169,33 @@ describe('transactions repository', () => {
     );
     expect(transfer.budgetAlert).toBeNull();
   });
+
+  it('records an optional transfer adminFee atomically as a linked expense on the source wallet', async () => {
+    const bank = await createWallet({ name: 'BCA', type: 'bank', initialBalance: 500000 }, testDb);
+
+    await addTransaction(
+      {
+        type: 'transfer',
+        amount: 100000,
+        categoryId: null,
+        walletId: bank.id,
+        toWalletId: DEFAULT_WALLET_ID,
+        date: '2026-11-22',
+        note: 'Top up',
+        adminFee: 2500,
+      },
+      testDb,
+    );
+
+    const all = await testDb.transactions.orderBy('createdAt').toArray();
+    expect(all).toHaveLength(2);
+    expect(all[0]).toMatchObject({ type: 'transfer', amount: 100000, walletId: bank.id });
+    expect(all[1]).toMatchObject({
+      type: 'expense',
+      amount: 2500,
+      walletId: bank.id,
+      toWalletId: null,
+      note: 'Biaya admin transfer',
+    });
+  });
 });
