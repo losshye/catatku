@@ -1,4 +1,4 @@
-import { getPreviousMonthKey, toMonthKey } from './date';
+import { getCycleMonthKey, getPreviousMonthKey } from './date';
 import type { Category, Transaction } from './types';
 
 export interface CategoryBreakdownItem {
@@ -19,13 +19,14 @@ export function computeCategoryBreakdown(
   transactions: Transaction[],
   categoriesById: Map<string, Category>,
   month: string,
+  cycleStartDay = 1,
 ): CategoryBreakdownItem[] {
   const totals = new Map<string, number>();
   let grandTotal = 0;
 
   for (const tx of transactions) {
     if (tx.type !== 'expense') continue;
-    if (toMonthKey(tx.date) !== month) continue;
+    if (getCycleMonthKey(tx.date, cycleStartDay) !== month) continue;
     const catId = tx.categoryId ?? 'cat-lainnya';
     totals.set(catId, (totals.get(catId) ?? 0) + tx.amount);
     grandTotal += tx.amount;
@@ -46,6 +47,7 @@ export function computeCategoryBreakdown(
 export function computeSixMonthTrend(
   transactions: Transaction[],
   endMonth: string,
+  cycleStartDay = 1,
 ): MonthlyTrendPoint[] {
   const months: string[] = [];
   let cursor = endMonth;
@@ -60,7 +62,7 @@ export function computeSixMonthTrend(
 
   for (const tx of transactions) {
     if (tx.type === 'transfer') continue;
-    const bucket = byMonth.get(toMonthKey(tx.date));
+    const bucket = byMonth.get(getCycleMonthKey(tx.date, cycleStartDay));
     if (!bucket) continue;
     if (tx.type === 'income') {
       bucket.income += tx.amount;

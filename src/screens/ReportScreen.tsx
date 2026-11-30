@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import {
-  formatMonthLabel,
+  formatCycleLabel,
+  getCycleMonthKey,
   getNextMonthKey,
   getPreviousMonthKey,
   toLocalDateString,
-  toMonthKey,
 } from '../domain/date';
 import { formatRupiah } from '../domain/money';
 import { computeCategoryBreakdown, computeSixMonthTrend } from '../domain/report';
 import { computeMonthlySummary } from '../domain/transaction';
-import { useLedgerSnapshot } from '../hooks/useLedger';
+import { useCycleStartDay, useLedgerSnapshot } from '../hooks/useLedger';
 
 const DONUT_COLORS = [
   '#115e59',
@@ -31,13 +31,19 @@ function shortMonthLabel(month: string): string {
 
 export function ReportScreen() {
   const today = toLocalDateString();
-  const [month, setMonth] = useState<string>(() => toMonthKey(today));
+  const cycleStartDay = useCycleStartDay();
+  const [month, setMonth] = useState<string>(() => getCycleMonthKey(today, cycleStartDay));
   const snapshot = useLedgerSnapshot();
 
-  const summary = computeMonthlySummary(snapshot.transactions, month, today);
+  const summary = computeMonthlySummary(snapshot.transactions, month, today, cycleStartDay);
   const net = summary.totalIncome - summary.totalExpense;
-  const breakdown = computeCategoryBreakdown(snapshot.transactions, snapshot.categoriesById, month);
-  const trend = computeSixMonthTrend(snapshot.transactions, month);
+  const breakdown = computeCategoryBreakdown(
+    snapshot.transactions,
+    snapshot.categoriesById,
+    month,
+    cycleStartDay,
+  );
+  const trend = computeSixMonthTrend(snapshot.transactions, month, cycleStartDay);
 
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
@@ -82,7 +88,7 @@ export function ReportScreen() {
             ←
           </button>
           <span className="min-w-[116px] text-center text-xs font-semibold text-[var(--text)]">
-            {formatMonthLabel(month)}
+            {formatCycleLabel(month, cycleStartDay)}
           </span>
           <button
             type="button"
@@ -98,7 +104,7 @@ export function ReportScreen() {
       <div className="card-surface rounded-2xl p-4 space-y-3">
         <div className="flex items-baseline justify-between">
           <p className="text-xs font-medium text-[var(--text-muted)]">
-            Selisih bersih · {formatMonthLabel(month)}
+            Selisih bersih · {formatCycleLabel(month, cycleStartDay)}
           </p>
           <p
             className={`tabular-nums text-lg font-semibold ${
@@ -128,7 +134,7 @@ export function ReportScreen() {
         <h2 className="text-sm font-semibold text-[var(--text)]">Pengeluaran per kategori</h2>
         {breakdown.length === 0 ? (
           <p className="py-4 text-center text-xs text-[var(--text-muted)]">
-            Belum ada pengeluaran pada {formatMonthLabel(month)}.
+            Belum ada pengeluaran pada {formatCycleLabel(month, cycleStartDay)}.
           </p>
         ) : (
           <div className="space-y-4">
@@ -137,9 +143,9 @@ export function ReportScreen() {
                 viewBox="0 0 120 120"
                 className="h-36 w-36"
                 role="img"
-                aria-label={`Grafik donat pengeluaran ${formatMonthLabel(month)}`}
+                aria-label={`Grafik donat pengeluaran ${formatCycleLabel(month, cycleStartDay)}`}
               >
-                <title>Pengeluaran per kategori {formatMonthLabel(month)}</title>
+                <title>Pengeluaran per kategori {formatCycleLabel(month, cycleStartDay)}</title>
                 <circle
                   cx="60"
                   cy="60"

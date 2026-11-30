@@ -4,7 +4,7 @@ import {
   computeTotalRemainingBudget,
 } from '../domain/budget';
 import { filterExpenseCategories } from '../domain/category';
-import { getPreviousMonthKey, toMonthKey } from '../domain/date';
+import { getCycleMonthKey, getPreviousMonthKey } from '../domain/date';
 import { type DayGroup, filterAndGroupTransactions, type HistoryFilter } from '../domain/history';
 import { findDueRecurringRules } from '../domain/recurring';
 import { computeMonthlySummary, type MonthlySummary } from '../domain/transaction';
@@ -77,12 +77,16 @@ export interface HomeReadModel {
   dueRecurring: RecurringRule[];
 }
 
-export function deriveHomeReadModel(snapshot: LedgerSnapshot, today: string): HomeReadModel {
-  const currentMonth = toMonthKey(today);
-  const summary = computeMonthlySummary(snapshot.transactions, currentMonth, today);
+export function deriveHomeReadModel(
+  snapshot: LedgerSnapshot,
+  today: string,
+  cycleStartDay = 1,
+): HomeReadModel {
+  const currentMonth = getCycleMonthKey(today, cycleStartDay);
+  const summary = computeMonthlySummary(snapshot.transactions, currentMonth, today, cycleStartDay);
   const monthBudgets = snapshot.budgets.filter((b) => b.month === currentMonth);
   const budgetProgress = monthBudgets.map((b) =>
-    computeBudgetProgress(b, snapshot.transactions),
+    computeBudgetProgress(b, snapshot.transactions, cycleStartDay),
   );
   const totalRemainingBudget = computeTotalRemainingBudget(budgetProgress);
   const recentFive = snapshot.transactions.slice(0, 5);
@@ -104,12 +108,16 @@ export interface BudgetReadModel {
   expenseCategories: Category[];
 }
 
-export function deriveBudgetReadModel(snapshot: LedgerSnapshot, month: string): BudgetReadModel {
+export function deriveBudgetReadModel(
+  snapshot: LedgerSnapshot,
+  month: string,
+  cycleStartDay = 1,
+): BudgetReadModel {
   const prevMonth = getPreviousMonthKey(month);
   const monthBudgets = snapshot.budgets.filter((b) => b.month === month);
   const hasPreviousMonthBudgets = snapshot.budgets.some((b) => b.month === prevMonth);
   const progressList = monthBudgets.map((b) =>
-    computeBudgetProgress(b, snapshot.transactions),
+    computeBudgetProgress(b, snapshot.transactions, cycleStartDay),
   );
   const expenseCategories = filterExpenseCategories(snapshot.categories);
 

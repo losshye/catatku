@@ -6,12 +6,12 @@ import { WalletSheet } from '../components/WalletSheet';
 import { deriveHomeReadModel } from '../db/ledger';
 import { recordDueRecurringRule } from '../db/recurring.repo';
 import { formatBudgetAlertMessage } from '../db/transactions.repo';
-import { formatDayLabel, formatMonthLabel, toLocalDateString } from '../domain/date';
+import { formatCycleLabel, formatDayLabel, toLocalDateString } from '../domain/date';
 import { formatRupiah } from '../domain/money';
 import { RECURRING_FREQUENCY_LABELS } from '../domain/recurring';
 import { buildTransactionRowModel } from '../domain/transactionRow';
 import { WALLET_TYPE_LABELS } from '../domain/wallet';
-import { useLedgerSnapshot } from '../hooks/useLedger';
+import { useCycleStartDay, useLedgerSnapshot } from '../hooks/useLedger';
 
 interface HomeScreenProps {
   onOpenCategoryHistory?: (categoryId: string) => void;
@@ -25,8 +25,9 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
   const [recurringFeedback, setRecurringFeedback] = useState<string | null>(null);
 
   const snapshot = useLedgerSnapshot();
+  const cycleStartDay = useCycleStartDay();
   const { currentMonth, summary, budgetProgress, totalRemainingBudget, recentFive, dueRecurring } =
-    deriveHomeReadModel(snapshot, today);
+    deriveHomeReadModel(snapshot, today, cycleStartDay);
 
   async function handleRecordRecurring(ruleId: string, title: string) {
     if (recordingRuleId) return;
@@ -91,7 +92,7 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <span>
-            {formatMonthLabel(currentMonth)} · Hari ini{' '}
+            {formatCycleLabel(currentMonth, cycleStartDay)} · Hari ini{' '}
             <strong className="tabular-nums font-medium text-[var(--text)]">
               {formatRupiah(summary.todayExpense)}
             </strong>

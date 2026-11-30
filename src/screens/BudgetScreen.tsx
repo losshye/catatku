@@ -12,21 +12,22 @@ import {
   deleteSavingsGoal,
 } from '../db/savings.repo';
 import {
+  formatCycleLabel,
   formatDayLabel,
-  formatMonthLabel,
+  getCycleMonthKey,
   getNextMonthKey,
   getPreviousMonthKey,
   toLocalDateString,
-  toMonthKey,
 } from '../domain/date';
 import { formatRupiah, parseRupiahDigits } from '../domain/money';
 import { computeSavingsProgress } from '../domain/savings';
-import { useLedgerSnapshot } from '../hooks/useLedger';
+import { useCycleStartDay, useLedgerSnapshot } from '../hooks/useLedger';
 
 export function BudgetScreen() {
   const today = toLocalDateString();
+  const cycleStartDay = useCycleStartDay();
   const [activeTab, setActiveTab] = useState<'budget' | 'savings'>('budget');
-  const [month, setMonth] = useState<string>(() => toMonthKey(today));
+  const [month, setMonth] = useState<string>(() => getCycleMonthKey(today, cycleStartDay));
   const [categoryId, setCategoryId] = useState<string>('');
   const [limitText, setLimitText] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export function BudgetScreen() {
   const { progressList, hasPreviousMonthBudgets, expenseCategories } = deriveBudgetReadModel(
     snapshot,
     month,
+    cycleStartDay,
   );
   const savingsList = snapshot.savingsGoals.map((g) => computeSavingsProgress(g, today));
 
@@ -309,7 +311,7 @@ export function BudgetScreen() {
             ←
           </button>
           <span className="min-w-[116px] text-center text-xs font-semibold">
-            {formatMonthLabel(month)}
+            {formatCycleLabel(month, cycleStartDay)}
           </span>
           <button
             type="button"
@@ -325,7 +327,7 @@ export function BudgetScreen() {
       {progressList.length === 0 ? (
         <div className="card-surface rounded-2xl p-5 space-y-3">
           <p className="text-sm text-[var(--text-muted)]">
-            Belum ada anggaran untuk {formatMonthLabel(month)}.
+            Belum ada anggaran untuk {formatCycleLabel(month, cycleStartDay)}.
           </p>
           {hasPreviousMonthBudgets && (
             <button

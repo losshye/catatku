@@ -1,5 +1,5 @@
 import { filterCategoriesForTransaction } from './category';
-import { toMonthKey } from './date';
+import { getCycleMonthKey } from './date';
 import { assertValidRupiah } from './money';
 import type { Category, Transaction, TransactionType } from './types';
 
@@ -88,6 +88,7 @@ export function computeMonthlySummary(
   transactions: Transaction[],
   month: string,
   today: string,
+  cycleStartDay = 1,
 ): MonthlySummary {
   let totalIncome = 0;
   let totalExpense = 0;
@@ -96,7 +97,7 @@ export function computeMonthlySummary(
   for (const tx of transactions) {
     if (tx.type === 'transfer') continue;
 
-    if (toMonthKey(tx.date) === month) {
+    if (getCycleMonthKey(tx.date, cycleStartDay) === month) {
       if (tx.type === 'income') {
         totalIncome += tx.amount;
       } else if (tx.type === 'expense') {

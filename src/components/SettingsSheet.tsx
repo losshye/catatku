@@ -12,6 +12,7 @@ import {
   savePin,
 } from '../db/security.repo';
 import { mergeSharedWalletPack } from '../db/sharedPack.repo';
+import { getCycleStartDay, setCycleStartDay } from '../db/settings.repo';
 import { isBiometricSupported, registerLocalBiometricCredential } from '../domain/biometric';
 import { filterCategoriesForTransaction } from '../domain/category';
 import { formatDayLabel, toLocalDateString } from '../domain/date';
@@ -66,6 +67,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [hasPin, setHasPin] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [hasBiometric, setHasBiometric] = useState(false);
+  const [cycleDay, setCycleDay] = useState<number>(() => getCycleStartDay());
   const [pinMode, setPinMode] = useState<'idle' | 'set' | 'disable'>('idle');
 
   useEffect(() => {
@@ -495,6 +497,35 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
               </div>
             </div>
           )}
+        </section>
+
+        <section className="space-y-2.5 border-t border-[var(--border)] pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Siklus Anggaran (Tanggal Gajian)
+              </h3>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Tentukan tanggal mulai hitungan bulanan (1–28).
+              </p>
+            </div>
+            <select
+              aria-label="Tanggal mulai siklus anggaran"
+              value={cycleDay}
+              onChange={(e) => {
+                const next = setCycleStartDay(Number.parseInt(e.target.value, 10));
+                setCycleDay(next);
+                setStatusMessage(`Siklus anggaran dimulai setiap tanggal ${next}.`);
+              }}
+              className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-xs font-semibold tabular-nums"
+            >
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  Tgl {d}
+                </option>
+              ))}
+            </select>
+          </div>
         </section>
 
         <section className="space-y-2.5 border-t border-[var(--border)] pt-4">

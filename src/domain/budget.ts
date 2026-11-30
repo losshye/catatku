@@ -1,4 +1,4 @@
-import { toMonthKey } from './date';
+import { getCycleMonthKey } from './date';
 import type { Budget, Transaction } from './types';
 
 export type BudgetStatus = 'normal' | 'warning' | 'exceeded';
@@ -14,6 +14,7 @@ export interface BudgetProgress {
 export function computeBudgetProgress(
   budget: Budget,
   transactions: Transaction[],
+  cycleStartDay = 1,
 ): BudgetProgress {
   let spent = 0;
 
@@ -21,7 +22,7 @@ export function computeBudgetProgress(
     if (
       tx.type === 'expense' &&
       tx.categoryId === budget.categoryId &&
-      toMonthKey(tx.date) === budget.month
+      getCycleMonthKey(tx.date, cycleStartDay) === budget.month
     ) {
       spent += tx.amount;
     }

@@ -1,8 +1,9 @@
 import { computeBudgetProgress } from '../domain/budget';
-import { toMonthKey } from '../domain/date';
+import { getCycleMonthKey } from '../domain/date';
 import { type NewTransactionInput, validateTransactionInput } from '../domain/transaction';
 import type { Budget, Category, Transaction } from '../domain/types';
 import { type CatatkuDB, db } from './database';
+import { getCycleStartDay } from './settings.repo';
 import { getActiveVaultKey, mutateActiveVaultData } from './vault';
 
 const LAST_WALLET_KEY = 'catatku:lastWalletId';
@@ -48,14 +49,15 @@ function computeBudgetAlertFromMemory(
   if (tx.type !== 'expense' || !tx.categoryId) {
     return null;
   }
-  const txMonth = toMonthKey(tx.date);
+  const cycleStartDay = getCycleStartDay();
+  const txMonth = getCycleMonthKey(tx.date, cycleStartDay);
   const matchingBudget = budgets.find(
     (b) => b.categoryId === tx.categoryId && b.month === txMonth,
   );
   if (!matchingBudget) {
     return null;
   }
-  const progress = computeBudgetProgress(matchingBudget, allTransactions);
+  const progress = computeBudgetProgress(matchingBudget, allTransactions, cycleStartDay);
   if (progress.status === 'normal') {
     return null;
   }
@@ -75,7 +77,7 @@ async function evaluateBudgetAlert(
     return null;
   }
 
-  const txMonth = toMonthKey(tx.date);
+  const txMonth = getCycleMonthKey(tx.date, getCycleStartDay());
   const matchingBudget = await database.budgets
     .where('[categoryId+month]')
     .equals([tx.categoryId, txMonth])
