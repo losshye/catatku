@@ -137,7 +137,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
       </div>
 
       {bookmarks.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Bookmark transaksi cepat">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Bookmark transaksi cepat">
           {bookmarks.slice(0, 6).map((bm) => (
             <div
               key={bm.id}

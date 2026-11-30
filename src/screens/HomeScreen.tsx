@@ -67,10 +67,12 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
         </div>
       </div>
 
-      <header className="card-surface rounded-2xl p-5 space-y-4">
+      <header className="card-elevated rounded-2xl p-5 space-y-4">
         <div>
-          <p className="text-xs font-medium text-[var(--text-muted)]">Total saldo</p>
-          <h1 className="tabular-nums mt-1 text-3xl font-semibold tracking-tight">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            Total saldo
+          </p>
+          <h1 className="tabular-nums mt-1 text-[32px] leading-tight font-semibold tracking-tight">
             {formatRupiah(snapshot.totalBalance)}
           </h1>
         </div>
