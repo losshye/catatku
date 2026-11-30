@@ -16,6 +16,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
   const [error, setError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [confirmResetStep, setConfirmResetStep] = useState(0);
+  const [shakeCount, setShakeCount] = useState(0);
   const biometricId = getBiometricCredentialId();
 
   async function handleBiometricUnlock() {
@@ -28,6 +29,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
         onUnlocked();
       } else if (!result.cancelled) {
         setError('Verifikasi biometrik gagal. Gunakan PIN 6 digit.');
+        setShakeCount((c) => c + 1);
       }
     } finally {
       setIsVerifying(false);
@@ -48,6 +50,7 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           onUnlocked();
         } else {
           setError('PIN salah. Silakan coba lagi.');
+          setShakeCount((c) => c + 1);
           setDigits('');
         }
       } finally {
@@ -88,7 +91,11 @@ export function PinLockScreen({ record, onUnlocked, onResetComplete }: PinLockSc
           </p>
         </div>
 
-        <div className="flex justify-center gap-3" aria-label={`PIN terisi ${digits.length} dari 6 digit`}>
+        <div
+          key={shakeCount}
+          className={`flex justify-center gap-3 ${shakeCount > 0 && error ? 'shake-error' : ''}`}
+          aria-label={`PIN terisi ${digits.length} dari 6 digit`}
+        >
           {Array.from({ length: 6 }, (_, idx) => (
             <span
               key={idx}

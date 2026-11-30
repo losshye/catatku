@@ -79,6 +79,8 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [currentPinInput, setCurrentPinInput] = useState('');
   const [newPinInput, setNewPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinShakeCount, setPinShakeCount] = useState(0);
   const [isSavingPin, setIsSavingPin] = useState(false);
 
   const [recFormOpen, setRecFormOpen] = useState(false);
@@ -177,12 +179,19 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     if (isSavingPin) return;
     setStatusMessage(null);
     setErrorMessage(null);
+    setPinError(null);
 
     const existing = getPinRecord();
     if (existing) {
+      if (!/^\d{6}$/.test(currentPinInput)) {
+        setPinError(`PIN saat ini kurang panjang (${currentPinInput.length}/6 digit).`);
+        setPinShakeCount((c) => c + 1);
+        return;
+      }
       const ok = await verifyPin(currentPinInput, existing);
       if (!ok) {
-        setErrorMessage('PIN saat ini salah.');
+        setPinError('PIN saat ini salah.');
+        setPinShakeCount((c) => c + 1);
         return;
       }
     }
@@ -193,16 +202,19 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       setHasBiometric(false);
       setPinMode('idle');
       setCurrentPinInput('');
+      setPinError(null);
       setStatusMessage('Kunci PIN dinonaktifkan.');
       return;
     }
 
     if (!/^\d{6}$/.test(newPinInput)) {
-      setErrorMessage('PIN baru harus tepat 6 digit angka.');
+      setPinError(`PIN baru kurang panjang (${newPinInput.length}/6 digit, wajib 6 digit).`);
+      setPinShakeCount((c) => c + 1);
       return;
     }
     if (newPinInput !== confirmPinInput) {
-      setErrorMessage('Konfirmasi PIN tidak cocok.');
+      setPinError('PIN tidak sama. Pastikan kedua kolom PIN 6 digit cocok.');
+      setPinShakeCount((c) => c + 1);
       return;
     }
 
@@ -214,9 +226,11 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       setCurrentPinInput('');
       setNewPinInput('');
       setConfirmPinInput('');
+      setPinError(null);
       setStatusMessage('Kunci PIN 6 digit aktif. Aplikasi akan terkunci saat dibuka kembali.');
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal menyimpan PIN');
+      setPinError(err instanceof Error ? err.message : 'Gagal menyimpan PIN');
+      setPinShakeCount((c) => c + 1);
     } finally {
       setIsSavingPin(false);
     }
@@ -334,6 +348,16 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       setErrorMessage(err instanceof Error ? err.message : 'Gagal menggabungkan paket berbagi');
     }
   }
+
+  const livePinAlert =
+    pinMode === 'set'
+      ? newPinInput.length > 0 && newPinInput.length < 6
+        ? `PIN baru kurang panjang (${newPinInput.length}/6 digit).`
+        : confirmPinInput.length > 0 && newPinInput !== confirmPinInput
+          ? 'PIN tidak sama dengan PIN baru.'
+          : null
+      : null;
+  const displayedPinAlert = pinError ?? livePinAlert;
 
   return (
     <BottomSheet open={open} title="Pengaturan & Data" onClose={onClose}>
@@ -478,14 +502,21 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
               )}
             </div>
           ) : (
-            <form onSubmit={handleSavePinForm} className="space-y-2.5">
+            <form
+              key={pinShakeCount}
+              onSubmit={handleSavePinForm}
+              className={`space-y-2.5 ${pinShakeCount > 0 && pinError ? 'shake-error' : ''}`}
+            >
               {hasPin && (
                 <input
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
                   value={currentPinInput}
-                  onChange={(e) => setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(e) => {
+                    setPinError(null);
+                    setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  }}
                   placeholder="PIN saat ini (6 digit)"
                   className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-sm tabular-nums"
                 />
@@ -497,7 +528,10 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                     inputMode="numeric"
                     maxLength={6}
                     value={newPinInput}
-                    onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) => {
+                      setPinError(null);
+                      setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    }}
                     placeholder="PIN baru (6 digit)"
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-sm tabular-nums"
                   />
@@ -506,11 +540,22 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                     inputMode="numeric"
                     maxLength={6}
                     value={confirmPinInput}
-                    onChange={(e) => setConfirmPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) => {
+                      setPinError(null);
+                      setConfirmPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    }}
                     placeholder="Ulangi PIN baru"
                     className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] px-3 text-sm tabular-nums"
                   />
                 </>
+              )}
+              {displayedPinAlert && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+                >
+                  {displayedPinAlert}
+                </p>
               )}
               <div className="flex gap-2">
                 <button
@@ -531,6 +576,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                     setCurrentPinInput('');
                     setNewPinInput('');
                     setConfirmPinInput('');
+                    setPinError(null);
                   }}
                   className="pressable card-surface min-h-[44px] rounded-xl px-3 text-sm font-medium text-[var(--text)]"
                 >
