@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { WalletSheet } from '../components/WalletSheet';
 import { db } from '../db/database';
+import { computeBudgetProgress, computeTotalRemainingBudget } from '../domain/budget';
 import { formatDayLabel, formatMonthLabel, toLocalDateString, toMonthKey } from '../domain/date';
 import { formatRupiah } from '../domain/money';
 import { computeMonthlySummary } from '../domain/transaction';
@@ -19,12 +20,17 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
 
   const today = toLocalDateString();
   const currentMonth = toMonthKey(today);
+  const budgets =
+    useLiveQuery(() => db.budgets.where('month').equals(currentMonth).toArray(), [currentMonth]) ??
+    [];
   const balances = computeAllWalletBalances(wallets, transactions);
   const totalBalance = wallets.reduce(
     (sum, w) => sum + (balances.get(w.id) ?? w.initialBalance),
     0,
   );
   const summary = computeMonthlySummary(transactions, currentMonth, today);
+  const budgetProgress = budgets.map((b) => computeBudgetProgress(b, transactions));
+  const totalRemainingBudget = computeTotalRemainingBudget(budgetProgress);
 
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const walletsById = new Map(wallets.map((w) => [w.id, w]));
@@ -72,6 +78,18 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
             </p>
           </div>
         </div>
+        {budgetProgress.length > 0 && (
+          <div className="flex items-center justify-between border-t border-[var(--border)] pt-2.5 text-xs">
+            <span className="text-[var(--text-muted)]">Sisa anggaran bulan ini</span>
+            <span
+              className={`tabular-nums font-semibold ${
+                totalRemainingBudget < 0 ? 'text-[var(--danger)]' : 'text-[var(--text)]'
+              }`}
+            >
+              {formatRupiah(totalRemainingBudget)}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">

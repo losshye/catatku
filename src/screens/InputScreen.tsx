@@ -4,7 +4,8 @@ import { CategorySheet } from '../components/CategorySheet';
 import { Keypad } from '../components/Keypad';
 import { db } from '../db/database';
 import { addTransaction, getLastUsedWalletId } from '../db/transactions.repo';
-import { toLocalDateString } from '../domain/date';
+import { computeBudgetProgress } from '../domain/budget';
+import { toLocalDateString, toMonthKey } from '../domain/date';
 import { formatRupiah } from '../domain/money';
 import { rankFavoriteCategories } from '../domain/transaction';
 import type { TransactionType } from '../domain/types';
@@ -54,7 +55,7 @@ export function InputScreen({ onSaved }: InputScreenProps) {
     setFeedback(null);
 
     try {
-      await addTransaction({
+      const savedTx = await addTransaction({
         type: txType,
         amount: parsedAmount,
         categoryId: txType === 'transfer' ? null : selectedCategoryId,
@@ -64,10 +65,28 @@ export function InputScreen({ onSaved }: InputScreenProps) {
         note,
       });
 
-      const msg =
+      let msg =
         txType === 'transfer'
           ? `Transfer ${formatRupiah(parsedAmount)} tersimpan.`
           : `${txType === 'income' ? 'Pemasukan' : 'Pengeluaran'} ${formatRupiah(parsedAmount)} tersimpan.`;
+
+      if (savedTx.type === 'expense' && savedTx.categoryId) {
+        const txMonth = toMonthKey(savedTx.date);
+        const matchingBudget = await db.budgets
+          .where('[categoryId+month]')
+          .equals([savedTx.categoryId, txMonth])
+          .first();
+        if (matchingBudget) {
+          const allTxs = await db.transactions.toArray();
+          const progress = computeBudgetProgress(matchingBudget, allTxs);
+          const catName = categories.find((c) => c.id === savedTx.categoryId)?.name ?? 'Kategori';
+          if (progress.status === 'exceeded') {
+            msg += ` Peringatan: anggaran ${catName} sudah mencapai ${progress.percent}% (melebihi batas).`;
+          } else if (progress.status === 'warning') {
+            msg += ` Peringatan: anggaran ${catName} sudah terpakai ${progress.percent}%.`;
+          }
+        }
+      }
 
       setDigits('');
       setNote('');
