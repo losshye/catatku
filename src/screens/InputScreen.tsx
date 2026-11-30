@@ -297,7 +297,8 @@ export function InputScreen({ onSaved }: InputScreenProps) {
                       onClick={() =>
                         setSplitRows((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="min-h-[40px] px-2 text-xs text-[var(--danger)]"
+                      aria-label={`Hapus bagian ${idx + 1}`}
+                      className="min-h-[44px] min-w-[44px] px-2 text-xs text-[var(--danger)]"
                     >
                       ×
                     </button>

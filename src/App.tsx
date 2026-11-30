@@ -81,7 +81,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
-      <main className="mx-auto max-w-md px-4 pt-4 pb-24">
+      <main className="mx-auto max-w-md px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
         {screen === 'home' && (
           <HomeScreen onOpenCategoryHistory={handleOpenCategoryHistory} />
         )}
