@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 interface BottomSheetProps {
   open: boolean;
@@ -7,47 +7,121 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
-export function BottomSheet({ open, title, onClose, children }: BottomSheetProps) {
-  useEffect(() => {
-    if (!open) return;
+function isOutsideRect(clientX: number, clientY: number, rect: DOMRect): boolean {
+  return (
+    clientX < rect.left ||
+    clientX > rect.right ||
+    clientY < rect.top ||
+    clientY > rect.bottom
+  );
+}
 
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        onClose();
+export function BottomSheet({ open, title, onClose, children }: BottomSheetProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    function handleNativeClose() {
+      if (dialog) {
+        dialog.returnValue = '';
+      }
+      onClose();
+    }
+
+    dialog.addEventListener('close', handleNativeClose);
+    return () => {
+      dialog.removeEventListener('close', handleNativeClose);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !open) return;
+
+    const supportsClosedBy =
+      typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+    if (supportsClosedBy) return;
+
+    let pressedOutside = false;
+
+    function handlePointerDown(e: PointerEvent) {
+      if (!dialog) return;
+      pressedOutside = isOutsideRect(e.clientX, e.clientY, dialog.getBoundingClientRect());
+    }
+
+    function handlePointerUp(e: PointerEvent) {
+      if (!dialog || !pressedOutside) return;
+      pressedOutside = false;
+      if (isOutsideRect(e.clientX, e.clientY, dialog.getBoundingClientRect())) {
+        if (typeof dialog.close === 'function') {
+          dialog.close();
+        } else {
+          onClose();
+        }
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    dialog.addEventListener('pointerdown', handlePointerDown);
+    dialog.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', handlePointerDown);
+      dialog.removeEventListener('pointerup', handlePointerUp);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  function handleCloseClick() {
+    const dialog = dialogRef.current;
+    if (dialog && typeof dialog.close === 'function' && dialog.open) {
+      dialog.close();
+    } else {
+      onClose();
+    }
+  }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-      className="backdrop-enter fixed inset-0 z-30 flex items-end justify-center bg-black/40"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      className="bottom-sheet m-0 mt-auto mx-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6 text-[var(--text)]"
     >
-      <div className="sheet-enter max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border-t border-[var(--border)] bg-[var(--surface)] p-4 pb-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-[var(--text-muted)]"
-          >
-            Tutup
-          </button>
-        </div>
-        {children}
+      <div className="mb-4 flex items-center justify-between">
+        <h1 id={titleId} className="text-lg font-semibold">
+          {title}
+        </h1>
+        <button
+          type="button"
+          onClick={handleCloseClick}
+          className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-[var(--text-muted)]"
+        >
+          Tutup
+        </button>
       </div>
-    </div>
+      {open ? children : null}
+    </dialog>
   );
 }

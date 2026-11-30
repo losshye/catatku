@@ -139,7 +139,75 @@ select {
   transform: scale(0.97);
 }
 
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.bottom-sheet {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-drawer);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.bottom-sheet {
+    transform: translateY(16px);
+  }
+}
+
+dialog.bottom-sheet[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.bottom-sheet[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.bottom-sheet[open] {
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    dialog.bottom-sheet[open] {
+      transform: translateY(16px);
+    }
+  }
+}
+
+dialog.bottom-sheet::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog.bottom-sheet[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
+}
+
+@starting-style {
+  dialog.bottom-sheet[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  dialog.bottom-sheet,
+  dialog.bottom-sheet::backdrop {
+    transition-duration: 100ms;
+  }
+
   *,
   *::before,
   *::after {
@@ -152,6 +220,7 @@ select {
 
 @media print {
   nav,
+  dialog,
   [role="dialog"],
   .no-print {
     display: none !important;
