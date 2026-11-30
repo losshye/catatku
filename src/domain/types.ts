@@ -41,4 +41,20 @@ export interface Budget {
   limitAmount: number;
 }
 
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly';
+
+export interface RecurringRule {
+  id: string;
+  title: string;
+  type: 'expense' | 'income';
+  amount: number;
+  categoryId: string;
+  walletId: string;
+  frequency: RecurringFrequency;
+  nextDate: string; // YYYY-MM-DD (local time)
+  note: string;
+  isActive: boolean;
+  createdAt: number;
+}
+
 export type ScreenKey = 'home' | 'input' | 'budget' | 'history' | 'report';

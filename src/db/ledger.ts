@@ -6,8 +6,9 @@ import {
 import { filterExpenseCategories } from '../domain/category';
 import { getPreviousMonthKey, toMonthKey } from '../domain/date';
 import { type DayGroup, filterAndGroupTransactions, type HistoryFilter } from '../domain/history';
+import { findDueRecurringRules } from '../domain/recurring';
 import { computeMonthlySummary, type MonthlySummary } from '../domain/transaction';
-import type { Budget, Category, Transaction, Wallet } from '../domain/types';
+import type { Budget, Category, RecurringRule, Transaction, Wallet } from '../domain/types';
 import { computeAllWalletBalances } from '../domain/wallet';
 import { type CatatkuDB, db } from './database';
 
@@ -16,6 +17,7 @@ export interface LedgerSnapshot {
   categories: Category[];
   transactions: Transaction[];
   budgets: Budget[];
+  recurring: RecurringRule[];
   walletsById: Map<string, Wallet>;
   categoriesById: Map<string, Category>;
   balances: Map<string, number>;
@@ -29,11 +31,12 @@ export function sortTransactionsNewestFirst(transactions: Transaction[]): Transa
 }
 
 export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<LedgerSnapshot> {
-  const [wallets, categories, rawTransactions, budgets] = await Promise.all([
+  const [wallets, categories, rawTransactions, budgets, recurring] = await Promise.all([
     database.wallets.orderBy('createdAt').toArray(),
     database.categories.orderBy('createdAt').toArray(),
     database.transactions.toArray(),
     database.budgets.toArray(),
+    database.recurring.orderBy('createdAt').toArray(),
   ]);
 
   const transactions = sortTransactionsNewestFirst(rawTransactions);
@@ -50,6 +53,7 @@ export async function loadLedgerSnapshot(database: CatatkuDB = db): Promise<Ledg
     categories,
     transactions,
     budgets,
+    recurring,
     walletsById,
     categoriesById,
     balances,
@@ -63,6 +67,7 @@ export interface HomeReadModel {
   budgetProgress: BudgetProgress[];
   totalRemainingBudget: number;
   recentFive: Transaction[];
+  dueRecurring: RecurringRule[];
 }
 
 export function deriveHomeReadModel(snapshot: LedgerSnapshot, today: string): HomeReadModel {
@@ -74,6 +79,7 @@ export function deriveHomeReadModel(snapshot: LedgerSnapshot, today: string): Ho
   );
   const totalRemainingBudget = computeTotalRemainingBudget(budgetProgress);
   const recentFive = snapshot.transactions.slice(0, 5);
+  const dueRecurring = findDueRecurringRules(snapshot.recurring, today);
 
   return {
     currentMonth,
@@ -81,6 +87,7 @@ export function deriveHomeReadModel(snapshot: LedgerSnapshot, today: string): Ho
     budgetProgress,
     totalRemainingBudget,
     recentFive,
+    dueRecurring,
   };
 }
 

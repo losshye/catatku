@@ -1,15 +1,20 @@
 import { useRef, useState } from 'react';
 import { restoreBackupSnapshot } from '../db/backup.repo';
 import type { LedgerSnapshot } from '../db/ledger';
+import { createRecurringRule, deleteRecurringRule } from '../db/recurring.repo';
 import { getPinRecord, removePin, savePin } from '../db/security.repo';
-import { toLocalDateString } from '../domain/date';
+import { filterCategoriesForTransaction } from '../domain/category';
+import { formatDayLabel, toLocalDateString } from '../domain/date';
 import {
   type BackupPayload,
   exportTransactionsToCsv,
   parseBackupJson,
   serializeBackupJson,
 } from '../domain/export';
+import { formatRupiah, parseRupiahDigits } from '../domain/money';
 import { verifyPin } from '../domain/pin';
+import { RECURRING_FREQUENCY_LABELS } from '../domain/recurring';
+import type { RecurringFrequency } from '../domain/types';
 import { BottomSheet } from './BottomSheet';
 
 interface SettingsSheetProps {
@@ -44,7 +49,25 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
   const [confirmPinInput, setConfirmPinInput] = useState('');
   const [isSavingPin, setIsSavingPin] = useState(false);
 
+  const [recFormOpen, setRecFormOpen] = useState(false);
+  const [recTitle, setRecTitle] = useState('');
+  const [recType, setRecType] = useState<'expense' | 'income'>('expense');
+  const [recAmountDigits, setRecAmountDigits] = useState('');
+  const [recCategoryId, setRecCategoryId] = useState('');
+  const [recWalletId, setRecWalletId] = useState('');
+  const [recFrequency, setRecFrequency] = useState<RecurringFrequency>('monthly');
+  const [recNextDate, setRecNextDate] = useState(() => toLocalDateString());
+
   const today = toLocalDateString();
+  const visibleCategories = filterCategoriesForTransaction(snapshot.categories, recType);
+  const effectiveCategoryId =
+    visibleCategories.some((c) => c.id === recCategoryId)
+      ? recCategoryId
+      : (visibleCategories[0]?.id ?? '');
+  const effectiveWalletId =
+    snapshot.wallets.some((w) => w.id === recWalletId)
+      ? recWalletId
+      : (snapshot.wallets[0]?.id ?? '');
 
   function handleExportCsv() {
     setErrorMessage(null);
@@ -72,6 +95,7 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
       categories: snapshot.categories,
       transactions: snapshot.transactions,
       budgets: snapshot.budgets,
+      recurring: snapshot.recurring,
     });
     downloadTextFile(json, `catatku-backup-${today}.json`, 'application/json;charset=utf-8');
     setStatusMessage('Backup JSON berhasil diunduh.');
@@ -158,6 +182,37 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
     } finally {
       setIsSavingPin(false);
     }
+  }
+
+  async function handleAddRecurring(e: React.FormEvent) {
+    e.preventDefault();
+    setStatusMessage(null);
+    setErrorMessage(null);
+    try {
+      const amount = parseRupiahDigits(recAmountDigits);
+      await createRecurringRule({
+        title: recTitle,
+        type: recType,
+        amount,
+        categoryId: effectiveCategoryId,
+        walletId: effectiveWalletId,
+        frequency: recFrequency,
+        nextDate: recNextDate,
+      });
+      setRecTitle('');
+      setRecAmountDigits('');
+      setRecFormOpen(false);
+      setStatusMessage('Transaksi berulang berhasil ditambahkan.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Gagal menambah transaksi berulang');
+    }
+  }
+
+  async function handleDeleteRecurring(id: string) {
+    setStatusMessage(null);
+    setErrorMessage(null);
+    await deleteRecurringRule(id);
+    setStatusMessage('Aturan transaksi berulang dihapus.');
   }
 
   return (
@@ -350,6 +405,134 @@ export function SettingsSheet({ open, snapshot, onClose }: SettingsSheetProps) {
                 </button>
               </div>
             </form>
+          )}
+        </section>
+
+        <section className="space-y-2.5 border-t border-[var(--border)] pt-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Transaksi Berulang ({snapshot.recurring.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setRecFormOpen((prev) => !prev)}
+              className="min-h-[36px] rounded-lg px-2.5 text-xs font-semibold text-[var(--accent)]"
+            >
+              {recFormOpen ? 'Tutup' : '+ Tambah'}
+            </button>
+          </div>
+
+          {recFormOpen && (
+            <form onSubmit={handleAddRecurring} className="space-y-2.5 rounded-xl bg-[var(--surface-muted)] p-3">
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['expense', 'income'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setRecType(t)}
+                    className={`min-h-[40px] rounded-lg text-xs font-semibold ${
+                      recType === t
+                        ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {t === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={recTitle}
+                onChange={(e) => setRecTitle(e.target.value)}
+                placeholder="Nama (mis. Kos, Gaji, Internet)"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm"
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                value={recAmountDigits}
+                onChange={(e) => setRecAmountDigits(e.target.value.replace(/\D/g, ''))}
+                placeholder="Nominal Rupiah (mis. 1500000)"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm tabular-nums"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={effectiveCategoryId}
+                  onChange={(e) => setRecCategoryId(e.target.value)}
+                  aria-label="Kategori berulang"
+                  className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs"
+                >
+                  {visibleCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={effectiveWalletId}
+                  onChange={(e) => setRecWalletId(e.target.value)}
+                  aria-label="Dompet berulang"
+                  className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs"
+                >
+                  {snapshot.wallets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={recFrequency}
+                  onChange={(e) => setRecFrequency(e.target.value as RecurringFrequency)}
+                  aria-label="Frekuensi berulang"
+                  className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs"
+                >
+                  <option value="monthly">Bulanan</option>
+                  <option value="weekly">Mingguan</option>
+                  <option value="daily">Harian</option>
+                </select>
+                <input
+                  type="date"
+                  value={recNextDate}
+                  onChange={(e) => setRecNextDate(e.target.value)}
+                  aria-label="Tanggal jatuh tempo berikutnya"
+                  className="min-h-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="pressable w-full min-h-[44px] rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-text)]"
+              >
+                Simpan aturan berulang
+              </button>
+            </form>
+          )}
+
+          {snapshot.recurring.length > 0 && (
+            <ul className="space-y-2">
+              {snapshot.recurring.map((rule) => (
+                <li
+                  key={rule.id}
+                  className="card-surface flex items-center justify-between gap-2 rounded-xl px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[var(--text)]">{rule.title}</p>
+                    <p className="tabular-nums text-xs text-[var(--text-muted)]">
+                      {formatRupiah(rule.amount)} · {RECURRING_FREQUENCY_LABELS[rule.frequency]} ·{' '}
+                      {formatDayLabel(rule.nextDate, today)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRecurring(rule.id)}
+                    className="min-h-[40px] rounded-lg px-2.5 text-xs font-medium text-[var(--danger)]"
+                  >
+                    Hapus
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 

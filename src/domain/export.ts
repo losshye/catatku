@@ -3,6 +3,8 @@ import type {
   Budget,
   Category,
   CategoryType,
+  RecurringFrequency,
+  RecurringRule,
   Transaction,
   TransactionType,
   Wallet,
@@ -15,6 +17,11 @@ const MONTH_REGEX = /^\d{4}-\d{2}$/;
 const WALLET_TYPES: ReadonlySet<WalletType> = new Set(['cash', 'bank', 'ewallet']);
 const CATEGORY_TYPES: ReadonlySet<CategoryType> = new Set(['expense', 'income', 'both']);
 const TRANSACTION_TYPES: ReadonlySet<TransactionType> = new Set(['expense', 'income', 'transfer']);
+const RECURRING_FREQUENCIES: ReadonlySet<RecurringFrequency> = new Set([
+  'daily',
+  'weekly',
+  'monthly',
+]);
 
 const TX_TYPE_LABEL: Record<TransactionType, string> = {
   expense: 'Pengeluaran',
@@ -27,11 +34,17 @@ export interface BackupData {
   categories: Category[];
   transactions: Transaction[];
   budgets: Budget[];
+  recurring?: RecurringRule[];
 }
 
-export interface BackupPayload extends BackupData {
+export interface BackupPayload {
   version: 1;
   exportedAt: string;
+  wallets: Wallet[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  recurring: RecurringRule[];
 }
 
 export function sanitizeCsvCell(value: string | number): string {
@@ -81,6 +94,7 @@ export function serializeBackupJson(data: BackupData): string {
     categories: data.categories,
     transactions: data.transactions,
     budgets: data.budgets,
+    recurring: data.recurring ?? [],
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -170,6 +184,41 @@ function validateBudget(raw: unknown): Budget {
   return { id, categoryId, month: raw.month, limitAmount };
 }
 
+function validateRecurringRule(raw: unknown): RecurringRule {
+  if (!isRecord(raw)) throw new Error('Data transaksi berulang tidak valid');
+  const id = assertNonEmptyString(raw.id, 'recurring.id');
+  const title = assertNonEmptyString(raw.title, 'recurring.title');
+  if (raw.type !== 'expense' && raw.type !== 'income') {
+    throw new Error('Jenis transaksi berulang tidak valid');
+  }
+  const amount = assertValidRupiah(raw.amount as number, { allowZero: false });
+  const categoryId = assertNonEmptyString(raw.categoryId, 'recurring.categoryId');
+  const walletId = assertNonEmptyString(raw.walletId, 'recurring.walletId');
+  if (typeof raw.frequency !== 'string' || !RECURRING_FREQUENCIES.has(raw.frequency as RecurringFrequency)) {
+    throw new Error('Frekuensi transaksi berulang tidak valid');
+  }
+  if (typeof raw.nextDate !== 'string' || !DATE_REGEX.test(raw.nextDate)) {
+    throw new Error('Tanggal transaksi berulang tidak valid');
+  }
+  if (typeof raw.note !== 'string' || typeof raw.isActive !== 'boolean') {
+    throw new Error('Status transaksi berulang tidak valid');
+  }
+  const createdAt = assertSafeTimestamp(raw.createdAt, 'recurring.createdAt');
+  return {
+    id,
+    title,
+    type: raw.type,
+    amount,
+    categoryId,
+    walletId,
+    frequency: raw.frequency as RecurringFrequency,
+    nextDate: raw.nextDate,
+    note: raw.note,
+    isActive: raw.isActive,
+    createdAt,
+  };
+}
+
 export function parseBackupJson(rawText: string): BackupPayload {
   let parsed: unknown;
   try {
@@ -195,6 +244,9 @@ export function parseBackupJson(rawText: string): BackupPayload {
   const categories = parsed.categories.map(validateCategory);
   const transactions = parsed.transactions.map(validateTransaction);
   const budgets = parsed.budgets.map(validateBudget);
+  const recurring = Array.isArray(parsed.recurring)
+    ? parsed.recurring.map(validateRecurringRule)
+    : [];
 
   if (wallets.length === 0) {
     throw new Error('Backup harus memiliki minimal 1 dompet');
@@ -210,5 +262,6 @@ export function parseBackupJson(rawText: string): BackupPayload {
     categories,
     transactions,
     budgets,
+    recurring,
   };
 }

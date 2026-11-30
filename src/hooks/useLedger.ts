@@ -6,6 +6,7 @@ const EMPTY_SNAPSHOT: LedgerSnapshot = {
   categories: [],
   transactions: [],
   budgets: [],
+  recurring: [],
   walletsById: new Map(),
   categoriesById: new Map(),
   balances: new Map(),

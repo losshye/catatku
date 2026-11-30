@@ -4,8 +4,11 @@ import { SettingsSheet } from '../components/SettingsSheet';
 import { TransactionRow } from '../components/TransactionRow';
 import { WalletSheet } from '../components/WalletSheet';
 import { deriveHomeReadModel } from '../db/ledger';
-import { formatMonthLabel, toLocalDateString } from '../domain/date';
+import { recordDueRecurringRule } from '../db/recurring.repo';
+import { formatBudgetAlertMessage } from '../db/transactions.repo';
+import { formatDayLabel, formatMonthLabel, toLocalDateString } from '../domain/date';
 import { formatRupiah } from '../domain/money';
+import { RECURRING_FREQUENCY_LABELS } from '../domain/recurring';
 import { buildTransactionRowModel } from '../domain/transactionRow';
 import { WALLET_TYPE_LABELS } from '../domain/wallet';
 import { useLedgerSnapshot } from '../hooks/useLedger';
@@ -18,10 +21,28 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
   const today = toLocalDateString();
   const [walletSheetOpen, setWalletSheetOpen] = useState(false);
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
+  const [recordingRuleId, setRecordingRuleId] = useState<string | null>(null);
+  const [recurringFeedback, setRecurringFeedback] = useState<string | null>(null);
 
   const snapshot = useLedgerSnapshot();
-  const { currentMonth, summary, budgetProgress, totalRemainingBudget, recentFive } =
+  const { currentMonth, summary, budgetProgress, totalRemainingBudget, recentFive, dueRecurring } =
     deriveHomeReadModel(snapshot, today);
+
+  async function handleRecordRecurring(ruleId: string, title: string) {
+    if (recordingRuleId) return;
+    setRecordingRuleId(ruleId);
+    setRecurringFeedback(null);
+    try {
+      const { budgetAlert } = await recordDueRecurringRule(ruleId, today);
+      if (budgetAlert) {
+        setRecurringFeedback(formatBudgetAlertMessage(budgetAlert));
+      } else {
+        setRecurringFeedback(`"${title}" tercatat hari ini.`);
+      }
+    } finally {
+      setRecordingRuleId(null);
+    }
+  }
 
   return (
     <section className="space-y-6">
@@ -88,6 +109,47 @@ export function HomeScreen({ onOpenCategoryHistory }: HomeScreenProps) {
           )}
         </div>
       </header>
+
+      {recurringFeedback && (
+        <p
+          role="status"
+          className="rounded-xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent)]"
+        >
+          {recurringFeedback}
+        </p>
+      )}
+
+      {dueRecurring.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium text-[var(--text-secondary)]">
+            Jatuh tempo ({dueRecurring.length})
+          </h2>
+          <ul className="space-y-2">
+            {dueRecurring.map((rule) => (
+              <li
+                key={rule.id}
+                className="card-surface flex items-center justify-between gap-3 rounded-2xl border-[var(--warning)]/40 bg-[var(--warning-soft)]/50 p-3.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[var(--text)]">{rule.title}</p>
+                  <p className="tabular-nums text-xs text-[var(--text-muted)]">
+                    {formatRupiah(rule.amount)} · {RECURRING_FREQUENCY_LABELS[rule.frequency]} ·{' '}
+                    {formatDayLabel(rule.nextDate, today)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={recordingRuleId === rule.id}
+                  onClick={() => handleRecordRecurring(rule.id, rule.title)}
+                  className="pressable shrink-0 min-h-[44px] rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-text)] disabled:opacity-50"
+                >
+                  {recordingRuleId === rule.id ? 'Mencatat...' : 'Catat sekarang'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="space-y-2.5">
         <h2 className="text-sm font-medium text-[var(--text-secondary)]">Dompet</h2>
