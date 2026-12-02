@@ -4,6 +4,9 @@ import './index.css';
 import App from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { seedInitialData } from './db/database';
+import { initCatatkuWasm } from './wasm/catatkuWasm';
+
+void initCatatkuWasm();
 
 void seedInitialData().catch(() => {
   // Startup error handling is surfaced by App if IndexedDB is unavailable

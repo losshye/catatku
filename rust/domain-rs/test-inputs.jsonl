@@ -1,0 +1,162 @@
+{"fn":"assertValidPin","args":["012345"]}
+{"fn":"assertValidPin","args":["12345"]}
+{"fn":"assertValidPin","args":["1234567"]}
+{"fn":"assertValidPin","args":["12a456"]}
+{"fn":"assertValidPin","args":[""]}
+{"fn":"assertValidPin","args":["654321"]}
+{"fn":"bytesToBase64Url","args":[{"$bytes":[141,253,57,223,40,94,190,239,35,12,153,255,136,205,102,46,133,129,60,46,14,37,106,136,56,252,247,239,21,127,62,211,131,85,171,15,153,13,18,220,134,123,182,217,253,32,119,172,2,203,152,54,131,206,19,13,165,0,82,113,48,239,205,122,55,237,238,237,200,183,47,180,235,239,175,248,239,169,124,103,208,37,40,173,38,73,203,183,170,6,13,69,145,247,113,30,237,21,88,170,240,245,59,11,231,173,151,115,178,63,95,107,84,124,190,199,183,50,45,115,107,146,203,209,4,123,107,106,115,191,103,104,115,81,19,48,135,86,43,244,200,246,90,37,202,85,113,107,196,253,135,47,177,174,104,190,73,48,104,188,24,204,137,55,32,0,177,109,171,143,133,140,48,151,179,180,128,192,162,215,250,46,74,72,94,131,160]}]}
+{"fn":"sanitizeCsvCell","args":["=1+1"]}
+{"fn":"sanitizeCsvCell","args":["+cmd"]}
+{"fn":"sanitizeCsvCell","args":["-100"]}
+{"fn":"sanitizeCsvCell","args":["@SUM(A1)"]}
+{"fn":"sanitizeCsvCell","args":["\tfoo"]}
+{"fn":"sanitizeCsvCell","args":["halo, \"dunia\""]}
+{"fn":"sanitizeCsvCell","args":["=SUM(A1:A2), nasi \"goreng\""]}
+{"fn":"sanitizeCsvCell","args":["2026-04-12"]}
+{"fn":"sanitizeCsvCell","args":["Pengeluaran"]}
+{"fn":"sanitizeCsvCell","args":["Makan"]}
+{"fn":"sanitizeCsvCell","args":["Tunai"]}
+{"fn":"sanitizeCsvCell","args":[""]}
+{"fn":"sanitizeCsvCell","args":[25000]}
+{"fn":"sanitizeCsvCell","args":["2026-04-13"]}
+{"fn":"sanitizeCsvCell","args":["Transfer"]}
+{"fn":"sanitizeCsvCell","args":["BCA"]}
+{"fn":"sanitizeCsvCell","args":[150000]}
+{"fn":"sanitizeCsvCell","args":["Tarik tunai"]}
+{"fn":"assertValidRupiah","args":[100000,{"allowZero":true}]}
+{"fn":"assertValidRupiah","args":[500000,{"allowZero":true}]}
+{"fn":"assertValidRupiah","args":[25000,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[150000,{"allowZero":false}]}
+{"fn":"bytesToBase64Url","args":[{"$bytes":[199,119,1,130,251,247,93,76,85,59,58,203,210,206,235,227,153,188,227,158,97,114,246,212,189,237,73,107,120,218,233,218,30,198,201,81,91,24,113,102,112,14,70,85,32,102,68,194,130,36,223,215,142,52]}]}
+{"fn":"assertValidRupiah","args":[1000000,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[12500.5,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[-5000,{"allowZero":false}]}
+{"fn":"bytesToBase64Url","args":[{"$bytes":[249,92,49,161,134,78,1,60,80,110,6,152,112,38,88,251,54,217,235,13,233,220,79,178,47,87,75,114,45,105,195,67,127,51,14,92,215,195,76,188,133,37,216,25,42,243,31,211,106,45,161,111,23,227,106,23,5,45,127,78]}]}
+{"fn":"bytesToBase64Url","args":[{"$bytes":[125,29,191,172,24,57,179,151,163,192,124,179,146,232,63,116,220,206,233,139,120,212,246,108,89,127,204,209,59,198,213,122,169,80,38,244,224,29,251,60,198,122,236,95,212,144,53,221,141,215,226,175,67,142,231,155,28,186,22,40]}]}
+{"fn":"bytesToBase64Url","args":[{"$bytes":[72,70,190,202,94,148,161,84,115,46,186,48,145,179,119,170,103,160,205,123,236,103,249,69,69,219,110,181,31,110,110,72,250,239,215,164,119,121,77,249,130,49,138,250,192]}]}
+{"fn":"assertValidPin","args":["192837"]}
+{"fn":"verifyPin","args":["192837",{"algorithm":"PBKDF2-SHA256","iterations":600000,"saltHex":"1bc605c73bf68bd3eb6c2571b3ad4cb2","hashHex":"d8e94127fb9f5b6e825dec37b424896932e081603b34421a4ddb810ef9d36e85","updatedAt":1796194869999}]}
+{"fn":"validateSavingsGoalInput","args":[{"name":"  Dana Darurat  ","targetAmount":10000000,"currentAmount":2500000,"targetDate":"2026-12-31"}]}
+{"fn":"assertValidRupiah","args":[10000000,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[2500000,{"allowZero":true}]}
+{"fn":"validateSavingsGoalInput","args":[{"name":"","targetAmount":100000,"currentAmount":0,"targetDate":"2026-12-31"}]}
+{"fn":"validateSavingsGoalInput","args":[{"name":"Laptop","targetAmount":0,"currentAmount":0,"targetDate":"2026-12-31"}]}
+{"fn":"assertValidRupiah","args":[0,{"allowZero":false}]}
+{"fn":"validateSavingsGoalInput","args":[{"name":"Laptop","targetAmount":1000000,"currentAmount":-100,"targetDate":"2026-12-31"}]}
+{"fn":"assertValidRupiah","args":[-100,{"allowZero":true}]}
+{"fn":"validateSavingsGoalInput","args":[{"name":"Laptop","targetAmount":1000000,"currentAmount":0,"targetDate":"31-12-2026"}]}
+{"fn":"assertValidRupiah","args":[0,{"allowZero":true}]}
+{"fn":"verifyPin","args":["192838",{"algorithm":"PBKDF2-SHA256","iterations":600000,"saltHex":"1bc605c73bf68bd3eb6c2571b3ad4cb2","hashHex":"d8e94127fb9f5b6e825dec37b424896932e081603b34421a4ddb810ef9d36e85","updatedAt":1796194869999}]}
+{"fn":"validateTransactionInput","args":[{"type":"expense","amount":25000,"categoryId":"cat-makan","walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":"Nasi goreng"}]}
+{"fn":"assertValidRupiah","args":[25000]}
+{"fn":"validateTransactionInput","args":[{"type":"expense","amount":0,"categoryId":"cat-makan","walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":""}]}
+{"fn":"assertValidRupiah","args":[0]}
+{"fn":"validateTransactionInput","args":[{"type":"income","amount":1000.5,"categoryId":"cat-gaji","walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":""}]}
+{"fn":"assertValidRupiah","args":[1000.5]}
+{"fn":"validateTransactionInput","args":[{"type":"expense","amount":10000,"categoryId":null,"walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":""}]}
+{"fn":"assertValidRupiah","args":[10000]}
+{"fn":"validateTransactionInput","args":[{"type":"transfer","amount":100000,"categoryId":null,"walletId":"w-bank","toWalletId":"w-cash","date":"2026-11-30","note":"Tarik tunai"}]}
+{"fn":"assertValidRupiah","args":[100000]}
+{"fn":"validateTransactionInput","args":[{"type":"transfer","amount":100000,"categoryId":null,"walletId":"w-bank","toWalletId":"w-bank","date":"2026-11-30","note":""}]}
+{"fn":"validateTransactionInput","args":[{"type":"transfer","amount":100000,"categoryId":null,"walletId":"w-bank","toWalletId":null,"date":"2026-11-30","note":""}]}
+{"fn":"getCycleMonthKey","args":["2026-11-01",1]}
+{"fn":"toMonthKey","args":["2026-11-01"]}
+{"fn":"clampCycleStartDay","args":[1]}
+{"fn":"getCycleMonthKey","args":["2026-11-30",1]}
+{"fn":"toMonthKey","args":["2026-11-30"]}
+{"fn":"getCycleMonthKey","args":["2026-11-28",1]}
+{"fn":"toMonthKey","args":["2026-11-28"]}
+{"fn":"getCycleMonthKey","args":["2026-10-31",1]}
+{"fn":"toMonthKey","args":["2026-10-31"]}
+{"fn":"filterCategoriesForTransaction","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":false,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}],"expense"]}
+{"fn":"validateTransactionInput","args":[{"type":"expense","amount":100000,"categoryId":"cat-makan","walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":"Indomaret","splits":[{"categoryId":"cat-makan","amount":60000},{"categoryId":"cat-belanja","amount":40000}]}]}
+{"fn":"assertValidRupiah","args":[60000,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[40000,{"allowZero":false}]}
+{"fn":"validateTransactionInput","args":[{"type":"expense","amount":100000,"categoryId":"cat-makan","walletId":"wallet-tunai","toWalletId":null,"date":"2026-11-30","note":"Salah total","splits":[{"categoryId":"cat-makan","amount":50000},{"categoryId":"cat-belanja","amount":40000}]}]}
+{"fn":"assertValidRupiah","args":[50000,{"allowZero":false}]}
+{"fn":"verifyPin","args":["123",{"algorithm":"PBKDF2-SHA256","iterations":600000,"saltHex":"1bc605c73bf68bd3eb6c2571b3ad4cb2","hashHex":"d8e94127fb9f5b6e825dec37b424896932e081603b34421a4ddb810ef9d36e85","updatedAt":1796194869999}]}
+{"fn":"validateRecoveryPhrase","args":["asam balas busur badan aula blok bunyi alami atap bisa adil badan"]}
+{"fn":"normalizeRecoveryPhrase","args":["asam balas busur badan aula blok bunyi alami atap bisa adil badan"]}
+{"fn":"normalizeRecoveryPhrase","args":["  ATAS   BAKAL   BADAI   ANYAR   BUSUK   AJAR   BAKAT   BAYAM   CALON   AGAR   ALANG   BUNGA  "]}
+{"fn":"validateRecoveryPhrase","args":["  ATAS   BAKAL   BADAI   ANYAR   BUSUK   AJAR   BAKAT   BAYAM   CALON   AGAR   ALANG   BUNGA  "]}
+{"fn":"validateRecoveryPhrase","args":["satu dua tiga"]}
+{"fn":"normalizeRecoveryPhrase","args":["satu dua tiga"]}
+{"fn":"validateRecoveryPhrase","args":["kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing"]}
+{"fn":"normalizeRecoveryPhrase","args":["kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing kataasing"]}
+{"fn":"advanceNextDate","args":["2026-04-30","daily"]}
+{"fn":"advanceNextDate","args":["2026-04-28","weekly"]}
+{"fn":"advanceNextDate","args":["2026-01-31","monthly"]}
+{"fn":"advanceNextDate","args":["2028-01-31","monthly"]}
+{"fn":"advanceNextDate","args":["2026-12-15","monthly"]}
+{"fn":"getCycleMonthKey","args":["2026-02-05",1]}
+{"fn":"toMonthKey","args":["2026-02-05"]}
+{"fn":"getCycleMonthKey","args":["2026-02-06",1]}
+{"fn":"toMonthKey","args":["2026-02-06"]}
+{"fn":"getCycleMonthKey","args":["2025-11-15",1]}
+{"fn":"toMonthKey","args":["2025-11-15"]}
+{"fn":"getCycleMonthKey","args":["2026-03-10",1]}
+{"fn":"toMonthKey","args":["2026-03-10"]}
+{"fn":"getPreviousMonthKey","args":["2026-02"]}
+{"fn":"getPreviousMonthKey","args":["2026-01"]}
+{"fn":"getPreviousMonthKey","args":["2025-12"]}
+{"fn":"getPreviousMonthKey","args":["2025-11"]}
+{"fn":"getPreviousMonthKey","args":["2025-10"]}
+{"fn":"getPreviousMonthKey","args":["2025-09"]}
+{"fn":"getCycleMonthKey","args":["2026-02-01",1]}
+{"fn":"toMonthKey","args":["2026-02-01"]}
+{"fn":"formatRupiah","args":[0]}
+{"fn":"formatRupiah","args":[15000]}
+{"fn":"formatRupiah","args":[1250000]}
+{"fn":"formatRupiah","args":[50000,{"signed":true}]}
+{"fn":"formatRupiah","args":[-50000,{"signed":true}]}
+{"fn":"formatRupiah","args":[0,{"signed":true}]}
+{"fn":"assertValidRupiah","args":[{"$num":"NaN"}]}
+{"fn":"assertValidRupiah","args":[{"$num":"Infinity"}]}
+{"fn":"assertValidRupiah","args":[9007199254740992]}
+{"fn":"assertValidRupiah","args":[-5000]}
+{"fn":"assertValidRupiah","args":[-10000,{"allowNegative":true}]}
+{"fn":"assertValidRupiah","args":[-1000.25,{"allowNegative":true}]}
+{"fn":"parseRupiahDigits","args":["Rp 125.000"]}
+{"fn":"parseRupiahDigits","args":[""]}
+{"fn":"parseRupiahDigits","args":["abc"]}
+{"fn":"toLocalDateString","args":[{"$date":"2026-11-29T18:15:00.000Z"}]}
+{"fn":"getPreviousMonthKey","args":["2026-11"]}
+{"fn":"getCycleMonthKey","args":["2026-11-24",25]}
+{"fn":"toMonthKey","args":["2026-11-24"]}
+{"fn":"clampCycleStartDay","args":[25]}
+{"fn":"getCycleMonthKey","args":["2026-11-25",25]}
+{"fn":"toMonthKey","args":["2026-11-25"]}
+{"fn":"getCycleMonthKey","args":["2026-12-10",25]}
+{"fn":"toMonthKey","args":["2026-12-10"]}
+{"fn":"getPreviousMonthKey","args":["2026-12"]}
+{"fn":"getCycleMonthKey","args":["2026-01-05",25]}
+{"fn":"toMonthKey","args":["2026-01-05"]}
+{"fn":"getCycleMonthKey","args":["2026-11-15",1]}
+{"fn":"toMonthKey","args":["2026-11-15"]}
+{"fn":"formatCycleLabel","args":["2026-11",1]}
+{"fn":"formatMonthLabel","args":["2026-11"]}
+{"fn":"formatCycleLabel","args":["2026-11",25]}
+{"fn":"getNextMonthKey","args":["2026-11"]}
+{"fn":"formatCycleLabel","args":["2026-12",25]}
+{"fn":"getNextMonthKey","args":["2026-12"]}
+{"fn":"validateDebtInput","args":[{"personName":"  Maya  ","direction":"lent","totalAmount":150000,"dueDate":"2026-12-05","note":"Patungan makan"}]}
+{"fn":"validateDebtInput","args":[{"personName":"","direction":"borrowed","totalAmount":50000}]}
+{"fn":"validateDebtInput","args":[{"personName":"Budi","direction":"borrowed","totalAmount":0}]}
+{"fn":"computeDebtSummary","args":[[{"id":"d-1","personName":"Maya","direction":"lent","totalAmount":200000,"paidAmount":50000,"dueDate":null,"note":"Patungan","createdAt":1},{"id":"d-2","personName":"Rina","direction":"borrowed","totalAmount":100000,"paidAmount":100000,"dueDate":null,"note":"Lunas","createdAt":2},{"id":"d-3","personName":"Dedi","direction":"borrowed","totalAmount":300000,"paidAmount":100000,"dueDate":null,"note":"Cicilan","createdAt":3}]]}
+{"fn":"getCycleMonthKey","args":["2026-11-10",1]}
+{"fn":"toMonthKey","args":["2026-11-10"]}
+{"fn":"assertValidRupiah","args":[2000000,{"allowZero":true}]}
+{"fn":"assertValidRupiah","args":[75000,{"allowZero":false}]}
+{"fn":"assertValidRupiah","args":[10.5,{"allowZero":false}]}
+{"fn":"filterCategoriesForTransaction","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":false,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}],"income"]}
+{"fn":"filterCategoriesForTransaction","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":true,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}],"expense"]}
+{"fn":"filterCategoriesForTransaction","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":true,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}],"expense",{"includeHidden":true}]}
+{"fn":"filterExpenseCategories","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":true,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}]]}
+{"fn":"filterCategoriesForTransaction","args":[[{"id":"cat-makan","name":"Makan","icon":"🍽️","type":"expense","isDefault":true,"isHidden":false,"createdAt":1},{"id":"cat-transportasi","name":"Transportasi","icon":"🚌","type":"expense","isDefault":true,"isHidden":false,"createdAt":2},{"id":"cat-belanja","name":"Belanja","icon":"🛍️","type":"expense","isDefault":true,"isHidden":false,"createdAt":3},{"id":"cat-tagihan","name":"Tagihan","icon":"🧾","type":"expense","isDefault":true,"isHidden":false,"createdAt":4},{"id":"cat-hiburan","name":"Hiburan","icon":"🎬","type":"expense","isDefault":true,"isHidden":true,"createdAt":5},{"id":"cat-kesehatan","name":"Kesehatan","icon":"🩺","type":"expense","isDefault":true,"isHidden":false,"createdAt":6},{"id":"cat-pendidikan","name":"Pendidikan","icon":"📚","type":"expense","isDefault":true,"isHidden":false,"createdAt":7},{"id":"cat-gaji","name":"Gaji","icon":"💼","type":"income","isDefault":true,"isHidden":false,"createdAt":8},{"id":"cat-lainnya","name":"Lainnya","icon":"📌","type":"both","isDefault":true,"isHidden":false,"createdAt":9}],"expense",{}]}
+{"fn":"formatRupiah","args":[200000]}
+{"fn":"formatDayLabel","args":["2026-11-30","2026-11-30"]}
+{"fn":"formatRupiah","args":[-35000,{"signed":true}]}
+{"fn":"parseReceiptText","args":["\n      INDOMARET SUDIRMAN\n      14/04/2026 13:20\n      AIR MINERAL 600ML    5.500\n      ROTI COKLAT         15.000\n      KOPI BOTOL          25.000\n      TOTAL : Rp 45.500\n      TUNAI              50.000\n      KEMBALI             4.500\n    "]}
+{"fn":"parseReceiptText","args":["\n      Kopi Kenangan\n      Tanggal: 5 Mei 2026\n      Subtotal 115,000\n      PB1 10% 10,000\n      GRAND TOTAL Rp125,000\n    "]}
+{"fn":"parseReceiptText","args":["Warung Sederhana\n2026-04-02\nRp 32.000"]}
+{"fn":"parseReceiptText","args":["   "]}

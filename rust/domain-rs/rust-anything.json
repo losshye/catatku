@@ -1,0 +1,740 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/domain/",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "domain-rs",
+  "exports": [
+    {
+      "name": "filterCategoriesForTransaction",
+      "file": "src/domain/category.ts",
+      "line": 7,
+      "params": [
+        {
+          "name": "categories",
+          "ts_type": "Category[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "txType",
+          "ts_type": "'expense' | 'income'",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "FilterCategoryOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Category[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "filterExpenseCategories",
+      "file": "src/domain/category.ts",
+      "line": 19,
+      "params": [
+        {
+          "name": "categories",
+          "ts_type": "Category[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "FilterCategoryOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "Category[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "toLocalDateString",
+      "file": "src/domain/date.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "date",
+          "ts_type": "Date",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "toMonthKey",
+      "file": "src/domain/date.ts",
+      "line": 8,
+      "params": [
+        {
+          "name": "dateStr",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "getPreviousMonthKey",
+      "file": "src/domain/date.ts",
+      "line": 15,
+      "params": [
+        {
+          "name": "month",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "getNextMonthKey",
+      "file": "src/domain/date.ts",
+      "line": 28,
+      "params": [
+        {
+          "name": "month",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatMonthLabel",
+      "file": "src/domain/date.ts",
+      "line": 56,
+      "params": [
+        {
+          "name": "month",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clampCycleStartDay",
+      "file": "src/domain/date.ts",
+      "line": 78,
+      "params": [
+        {
+          "name": "day",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "getCycleMonthKey",
+      "file": "src/domain/date.ts",
+      "line": 83,
+      "params": [
+        {
+          "name": "dateStr",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "startDay",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatCycleLabel",
+      "file": "src/domain/date.ts",
+      "line": 91,
+      "params": [
+        {
+          "name": "cycleMonth",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "startDay",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatDayLabel",
+      "file": "src/domain/date.ts",
+      "line": 111,
+      "params": [
+        {
+          "name": "dateStr",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "today",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validateDebtInput",
+      "file": "src/domain/debt.ts",
+      "line": 20,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "DebtInput",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "{\n  personName: string;\n  direction: ('lent' | 'borrowed');\n  totalAmount: number;\n  dueDate: string | null;\n  note: string;\n}",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "computeDebtSummary",
+      "file": "src/domain/debt.ts",
+      "line": 50,
+      "params": [
+        {
+          "name": "debts",
+          "ts_type": "DebtRecord[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "DebtSummary",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sanitizeCsvCell",
+      "file": "src/domain/export.ts",
+      "line": 62,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string | number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "assertValidRupiah",
+      "file": "src/domain/money.ts",
+      "line": 6,
+      "params": [
+        {
+          "name": "amount",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "RupiahValidationOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatRupiah",
+      "file": "src/domain/money.ts",
+      "line": 31,
+      "params": [
+        {
+          "name": "amount",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "opts",
+          "ts_type": "FormatRupiahOptions",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseRupiahDigits",
+      "file": "src/domain/money.ts",
+      "line": 49,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "assertValidPin",
+      "file": "src/domain/pin.ts",
+      "line": 14,
+      "params": [
+        {
+          "name": "pin",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "verifyPin",
+      "file": "src/domain/pin.ts",
+      "line": 99,
+      "params": [
+        {
+          "name": "pin",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "record",
+          "ts_type": "PinRecord",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Promise<boolean>",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseReceiptText",
+      "file": "src/domain/receipt.ts",
+      "line": 135,
+      "params": [
+        {
+          "name": "rawText",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ParsedReceipt",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalizeRecoveryPhrase",
+      "file": "src/domain/recoveryPhrase.ts",
+      "line": 39,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validateRecoveryPhrase",
+      "file": "src/domain/recoveryPhrase.ts",
+      "line": 43,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "advanceNextDate",
+      "file": "src/domain/recurring.ts",
+      "line": 43,
+      "params": [
+        {
+          "name": "dateStr",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "frequency",
+          "ts_type": "('daily' | 'weekly' | 'monthly')",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validateRecurringInput",
+      "file": "src/domain/recurring.ts",
+      "line": 64,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "RecurringInput",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "RecurringInput & { note: string }",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validateSavingsGoalInput",
+      "file": "src/domain/savings.ts",
+      "line": 32,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "SavingsGoalInput",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Required<SavingsGoalInput>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validateTransactionInput",
+      "file": "src/domain/transaction.ts",
+      "line": 17,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "NewTransactionInput",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "NewTransactionInput",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bytesToBase64Url",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "bytes",
+          "ts_type": "Uint8Array",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "isBiometricSupported",
+      "file": "src/domain/biometric.ts",
+      "line": 28,
+      "reason": "browser WebAuthn PublicKeyCredential API"
+    },
+    {
+      "name": "registerLocalBiometricCredential",
+      "file": "src/domain/biometric.ts",
+      "line": 47,
+      "reason": "browser WebAuthn navigator.credentials API"
+    },
+    {
+      "name": "verifyLocalBiometricCredential",
+      "file": "src/domain/biometric.ts",
+      "line": 86,
+      "reason": "checks `instanceof`: class identity does not survive the bridge"
+    },
+    {
+      "name": "computeBudgetProgress",
+      "file": "src/domain/budget.ts",
+      "line": 14,
+      "reason": "uses `Budget`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeTotalRemainingBudget",
+      "file": "src/domain/budget.ts",
+      "line": 56,
+      "reason": "uses `BudgetProgress`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "exportTransactionsToCsv",
+      "file": "src/domain/export.ts",
+      "line": 71,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "serializeBackupJson",
+      "file": "src/domain/export.ts",
+      "line": 101,
+      "reason": "uses `BackupData`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "parseBackupJson",
+      "file": "src/domain/export.ts",
+      "line": 333,
+      "reason": "uses `BackupPayload`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "filterAndGroupTransactions",
+      "file": "src/domain/history.ts",
+      "line": 18,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "hashPin",
+      "file": "src/domain/pin.ts",
+      "line": 79,
+      "reason": "uses crypto.getRandomValues() for CSPRNG salt"
+    },
+    {
+      "name": "generateRecoveryPhrase",
+      "file": "src/domain/recoveryPhrase.ts",
+      "line": 50,
+      "reason": "uses crypto.getRandomValues() for CSPRNG entropy"
+    },
+    {
+      "name": "findDueRecurringRules",
+      "file": "src/domain/recurring.ts",
+      "line": 58,
+      "reason": "uses `RecurringRule`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeCategoryBreakdown",
+      "file": "src/domain/report.ts",
+      "line": 18,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeSixMonthTrend",
+      "file": "src/domain/report.ts",
+      "line": 54,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeSavingsProgress",
+      "file": "src/domain/savings.ts",
+      "line": 51,
+      "reason": "uses `SavingsGoal`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "serializeSharedWalletPack",
+      "file": "src/domain/sharedPack.ts",
+      "line": 25,
+      "reason": "uses `SharedWalletPackInput`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "parseSharedWalletPack",
+      "file": "src/domain/sharedPack.ts",
+      "line": 65,
+      "reason": "uses `SharedWalletPack`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "rankFavoriteCategories",
+      "file": "src/domain/transaction.ts",
+      "line": 77,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeMonthlySummary",
+      "file": "src/domain/transaction.ts",
+      "line": 104,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "buildTransactionRowModel",
+      "file": "src/domain/transactionRow.ts",
+      "line": 23,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "base64UrlToBytes",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 9,
+      "reason": "returns Uint8Array (napi binary wire encodes bytes as Array or plain object)"
+    },
+    {
+      "name": "generateMasterKey",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 23,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "deriveVaultKey",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 31,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "deriveWrappingKey",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 63,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "wrapMasterKey",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 95,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "unwrapMasterKey",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 117,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "encryptVaultData",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 145,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "decryptVaultData",
+      "file": "src/domain/vaultCrypto.ts",
+      "line": 166,
+      "reason": "uses `CryptoKey`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "computeWalletBalance",
+      "file": "src/domain/wallet.ts",
+      "line": 9,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    },
+    {
+      "name": "computeAllWalletBalances",
+      "file": "src/domain/wallet.ts",
+      "line": 33,
+      "reason": "uses `Transaction`, which mentions `YYYY`, a class or library type"
+    }
+  ],
+  "end_state": "bindings"
+}
